@@ -168,3 +168,41 @@ void test('retry exhaustion logs permanent failure and releases a slot', async (
     },
   ]);
 });
+
+void test('task with an unregistered kind fails with a clear error and releases a slot', async (t) => {
+  const failures: { message: string; meta: Record<string, unknown> }[] = [];
+  const logging = new Logging('error');
+  t.mock.method(logging, 'clone', () => logging);
+  t.mock.method(
+    logging,
+    'error',
+    (message: string, meta: Record<string, unknown>) => {
+      failures.push({ message, meta });
+    },
+  );
+
+  const started: string[] = [];
+  const worker = new TestQueueWorker(
+    (payload) => {
+      started.push(payload);
+      return Promise.resolve();
+    },
+    1,
+    logging,
+  );
+  worker.enqueueTask({
+    id: 'unknown',
+    kind: 'missing',
+    payload: 'unknown',
+  } as unknown as Parameters<typeof worker.enqueueTask>[0]);
+  worker.enqueueTask({ id: 'good', kind: 'work', payload: 'good' });
+
+  await nextTurn();
+  assert.deepEqual(started, ['good']);
+  assert.deepEqual(failures, [
+    {
+      message: 'Task permanently failed',
+      meta: { id: 'unknown', error: 'No handler for task kind "missing"' },
+    },
+  ]);
+});
