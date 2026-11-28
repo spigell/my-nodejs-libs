@@ -18,6 +18,7 @@ class TestPeriodicWorker extends PeriodicWorker {
   public prepareCount = 0;
   public runCount = 0;
   public preparation: Promise<void> = Promise.resolve();
+  public runResult: () => Promise<void> = () => Promise.resolve();
 
   constructor(interval: number) {
     super(
@@ -37,7 +38,7 @@ class TestPeriodicWorker extends PeriodicWorker {
 
   protected run(): Promise<void> {
     this.runCount++;
-    return Promise.resolve();
+    return this.runResult();
   }
 }
 
@@ -102,5 +103,27 @@ void test('stop cancels pending preparation and restart schedules one cycle', as
   t.mock.timers.tick(1000);
   assert.equal(worker.runCount, 2);
   assert.equal(worker.prepareCount, 3);
+  worker.stop();
+});
+
+void test('failed run() reports its error message and a later success restores status', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const worker = new TestPeriodicWorker(1);
+  const statuses: unknown[] = [];
+  worker.onStatusChange((status) => statuses.push(status));
+  worker.runResult = () => Promise.reject(new Error('boom'));
+
+  await worker.start();
+  t.mock.timers.tick(1000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(statuses, [{ ready: false, error: 'boom' }]);
+
+  worker.runResult = () => Promise.resolve();
+  t.mock.timers.tick(1000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(statuses, [
+    { ready: false, error: 'boom' },
+    { ready: true, error: '' },
+  ]);
   worker.stop();
 });

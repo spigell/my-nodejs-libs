@@ -105,7 +105,7 @@ export abstract class PeriodicWorker extends Worker {
         stack: err.stack,
         name: this.name,
       });
-      this.updateStatus({ ready: false, error: err.name });
+      this.updateStatus({ ready: false, error: err.message });
     } finally {
       const elapsedTime = performance.now() - startTime;
       const duration = elapsedTime / 1000;
