@@ -117,6 +117,10 @@ export abstract class QueueWorker<
     task: QueueTask<Types[K]> & { kind: K },
   ): Promise<void> {
     this.logger.debug('Dispatching task', { id: task.id, kind: task.kind });
+    const handler = this.handlers[task.kind as keyof Types] as unknown;
+    if (typeof handler !== 'function') {
+      throw new Error(`No handler for task kind "${String(task.kind)}"`);
+    }
     await this.handlers[task.kind as keyof Types](task.payload);
   }
 }
