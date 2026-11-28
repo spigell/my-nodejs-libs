@@ -152,6 +152,47 @@ void test('codexAdapter fails when no terminal turn event arrived', () => {
   assert.match(!outcome.ok ? outcome.error : '', /no terminal turn event/i);
 });
 
+void test('codexAdapter reports the nested error message of a failed turn', () => {
+  // An earlier assistant message must not turn a failed turn into a success.
+  const state = run([
+    THREAD_STARTED,
+    ITEM_COMPLETED,
+    { type: 'turn.failed', error: { message: 'stream disconnected' } },
+  ]);
+
+  assert.deepEqual(codexAdapter.finalize(state), {
+    ok: false,
+    error: 'stream disconnected',
+  });
+});
+
+void test('codexAdapter reports the top-level message of an error event', () => {
+  const state = run([
+    THREAD_STARTED,
+    { type: 'error', message: 'unexpected status 401 Unauthorized' },
+  ]);
+
+  assert.deepEqual(codexAdapter.finalize(state), {
+    ok: false,
+    error: 'unexpected status 401 Unauthorized',
+  });
+});
+
+void test('codexAdapter falls back to the default error for a blank or missing message', () => {
+  for (const failed of [
+    { type: 'turn.failed', error: { message: '   ' } },
+    { type: 'turn.failed', error: {} },
+    { type: 'turn.failed' },
+  ]) {
+    const state = run([THREAD_STARTED, failed]);
+
+    assert.deepEqual(codexAdapter.finalize(state), {
+      ok: false,
+      error: 'Codex reported a failed turn',
+    });
+  }
+});
+
 void test('codexAdapter ignores unknown events instead of throwing', () => {
   const state = run([
     THREAD_STARTED,
