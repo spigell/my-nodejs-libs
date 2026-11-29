@@ -92,6 +92,55 @@ void test('syncIsolatedSkills fails when a configured source directory is missin
   );
 });
 
+async function createInstalledSkill(destination: string): Promise<string> {
+  await createSkillDir(destination, 'installed-skill');
+  return path.join(destination, 'installed-skill', 'SKILL.md');
+}
+
+void test('syncIsolatedSkills preserves destination when a later source is missing', async () => {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'isolated-skills-'));
+  const sourceA = path.join(tempRoot, 'common-skills');
+  const sourceB = path.join(tempRoot, 'k8s-skills');
+  const destination = path.join(tempRoot, 'dest', 'skills');
+
+  await createSkillDir(sourceA, 'valid-skill');
+  await fs.mkdir(sourceB, { recursive: true });
+  const installed = await createInstalledSkill(destination);
+
+  await assert.rejects(
+    syncIsolatedSkills(destination, [
+      { rootDir: sourceA, dirNames: ['valid-skill'] },
+      { rootDir: sourceB, dirNames: ['missing-skill'] },
+    ]),
+    /Configured skill directory is missing/,
+  );
+
+  assert.equal(await fs.readFile(installed, 'utf8'), '# installed-skill\n');
+  await assert.rejects(fs.access(path.join(destination, 'valid-skill')));
+});
+
+void test('syncIsolatedSkills preserves destination on source collisions', async () => {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'isolated-skills-'));
+  const sourceA = path.join(tempRoot, 'common-skills');
+  const sourceB = path.join(tempRoot, 'k8s-skills');
+  const destination = path.join(tempRoot, 'dest', 'skills');
+
+  await createSkillDir(sourceA, 'duplicate-skill');
+  await createSkillDir(sourceB, 'duplicate-skill');
+  const installed = await createInstalledSkill(destination);
+
+  await assert.rejects(
+    syncIsolatedSkills(destination, [
+      { rootDir: sourceA, dirNames: ['duplicate-skill'] },
+      { rootDir: sourceB, dirNames: ['duplicate-skill'] },
+    ]),
+    /Skill destination collision/,
+  );
+
+  assert.equal(await fs.readFile(installed, 'utf8'), '# installed-skill\n');
+  await assert.rejects(fs.access(path.join(destination, 'duplicate-skill')));
+});
+
 void test('resolveSkillSources returns no sources by default', () => {
   assert.deepEqual(resolveSkillSources({}, []), []);
   assert.deepEqual(resolveSkillSources({}, ['none']), []);
