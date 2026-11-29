@@ -82,7 +82,7 @@ const SETTING_FLAGS: Record<keyof Settings, string> = {
 
 type Mode = 'report' | 'act';
 
-type ZmxSession = {
+export type ZmxSession = {
   name: string;
   pid: number;
   created: number;
@@ -265,6 +265,15 @@ function listClaudeSessions(): ZmxSession[] {
   } catch {
     return [];
   }
+  return parseZmxList(output);
+}
+
+/**
+ * Parses `zmx list` output into the Claude sessions it lists. zmx 0.8+ names
+ * the session directory `cwd` (and shows labels as extra fields); older zmx
+ * names it `start_dir`.
+ */
+export function parseZmxList(output: string): ZmxSession[] {
   const sessions: ZmxSession[] = [];
   for (const line of output.split('\n')) {
     const fields = new Map<string, string>();
@@ -287,12 +296,19 @@ function listClaudeSessions(): ZmxSession[] {
         name,
         pid,
         created: Number(fields.get('created') ?? 0),
-        startDir: fields.get('start_dir') ?? '',
+        startDir: fields.get('cwd') ?? fields.get('start_dir') ?? '',
       });
     }
   }
   return sessions;
 }
+
+export type ClaudeSessionFile = {
+  cwd?: string;
+  startedAt?: number;
+  procStart?: string;
+  sessionId?: string;
+};
 
 /**
  * Returns the Claude session id of a zmx session's Claude process, from the
@@ -305,12 +321,7 @@ function listClaudeSessions(): ZmxSession[] {
  *   session's directory and a start time after the zmx session was created.
  */
 function sessionIdFor(session: ZmxSession): string | undefined {
-  let file: {
-    cwd?: string;
-    startedAt?: number;
-    procStart?: string;
-    sessionId?: string;
-  };
+  let file: ClaudeSessionFile;
   try {
     file = JSON.parse(
       readFileSync(
@@ -337,14 +348,23 @@ function sessionIdFor(session: ZmxSession): string | undefined {
     const startTime = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];
     return file.procStart === startTime ? file.sessionId : undefined;
   }
+  return sessionFileMatches(file, session) ? file.sessionId : undefined;
+}
+
+/**
+ * Whether a Claude session file belongs to a zmx session seen from another PID
+ * namespace: same directory, started after the zmx session was created.
+ */
+export function sessionFileMatches(
+  file: ClaudeSessionFile,
+  session: ZmxSession,
+): boolean {
   // zmx records the session before it spawns Claude; allow a little clock skew.
   const startedAfterSession =
     (file.startedAt ?? 0) >= (session.created - 5) * 1000;
-  return file.cwd === session.startDir &&
-    session.created > 0 &&
-    startedAfterSession
-    ? file.sessionId
-    : undefined;
+  return (
+    file.cwd === session.startDir && session.created > 0 && startedAfterSession
+  );
 }
 
 function transcriptForSession(sessionId: string): string | undefined {

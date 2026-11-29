@@ -8,6 +8,8 @@ import {
   KEEPALIVE_LAST_TEXT,
   KEEPALIVE_TEXT,
   TranscriptReader,
+  parseZmxList,
+  sessionFileMatches,
   typedText,
 } from '../agents/claude-cache-keeper.js';
 
@@ -103,4 +105,53 @@ void test('TranscriptReader tracks the cache, the last real prompt and the last 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const CREATED = 1_780_000_000;
+const sessionFile = {
+  cwd: '/workspace/app',
+  startedAt: (CREATED + 2) * 1000,
+  sessionId: 'session-1',
+};
+
+void test('parseZmxList reads the directory from start_dir (zmx 0.6)', () => {
+  const sessions = parseZmxList(
+    `name=dev\tpid=4242\tclients=1\tcreated=${CREATED}\tstart_dir=/workspace/app\tcmd=claude --resume\n`,
+  );
+  assert.deepEqual(sessions, [
+    { name: 'dev', pid: 4242, created: CREATED, startDir: '/workspace/app' },
+  ]);
+  const [session] = sessions;
+  assert.ok(session);
+  assert.equal(sessionFileMatches(sessionFile, session), true);
+});
+
+void test('parseZmxList reads the directory from cwd with labels (zmx 0.8+)', () => {
+  const sessions = parseZmxList(
+    [
+      `→ name=dev\tpid=4242\tclients=1\tcreated=${CREATED}\tcwd=/workspace/app\tcmd=claude\tteam=infra\tenv=prod`,
+      `name=shell\tpid=4343\tclients=0\tcreated=${CREATED}\tcwd=/workspace\tcmd=bash`,
+      '',
+    ].join('\n'),
+  );
+  assert.deepEqual(sessions, [
+    { name: 'dev', pid: 4242, created: CREATED, startDir: '/workspace/app' },
+  ]);
+  const [session] = sessions;
+  assert.ok(session);
+  assert.equal(sessionFileMatches(sessionFile, session), true);
+  assert.equal(
+    sessionFileMatches({ ...sessionFile, cwd: '/workspace/other' }, session),
+    false,
+  );
+});
+
+void test('parseZmxList leaves startDir empty without cwd or start_dir', () => {
+  const sessions = parseZmxList(
+    `name=dev\tpid=4242\tcreated=${CREATED}\tcmd=claude`,
+  );
+  const [session] = sessions;
+  assert.ok(session);
+  assert.equal(session.startDir, '');
+  assert.equal(sessionFileMatches(sessionFile, session), false);
 });
