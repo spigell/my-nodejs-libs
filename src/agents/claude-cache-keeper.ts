@@ -269,9 +269,25 @@ function listClaudeSessions(): ZmxSession[] {
 }
 
 /**
+ * zmx 1.x prints the session directory as an OSC 7 `file://<host>/<path>` URL;
+ * reduce it to the percent-decoded path (ignoring the host) so it compares
+ * with the plain `cwd` in Claude session files. Plain paths pass through.
+ */
+function zmxDirPath(value: string): string {
+  if (!value.startsWith('file://')) {
+    return value;
+  }
+  try {
+    return decodeURIComponent(new URL(value).pathname);
+  } catch {
+    return value;
+  }
+}
+
+/**
  * Parses `zmx list` output into the Claude sessions it lists. zmx 0.8+ names
- * the session directory `cwd` (and shows labels as extra fields); older zmx
- * names it `start_dir`.
+ * the session directory `cwd` (and shows labels as extra fields; zmx 1.x
+ * prints it as a `file://` URL); older zmx names it `start_dir`.
  */
 export function parseZmxList(output: string): ZmxSession[] {
   const sessions: ZmxSession[] = [];
@@ -296,7 +312,9 @@ export function parseZmxList(output: string): ZmxSession[] {
         name,
         pid,
         created: Number(fields.get('created') ?? 0),
-        startDir: fields.get('cwd') ?? fields.get('start_dir') ?? '',
+        startDir: zmxDirPath(
+          fields.get('cwd') ?? fields.get('start_dir') ?? '',
+        ),
       });
     }
   }

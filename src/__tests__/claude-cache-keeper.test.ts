@@ -146,6 +146,47 @@ void test('parseZmxList reads the directory from cwd with labels (zmx 0.8+)', ()
   );
 });
 
+void test('parseZmxList reads a file:// URL cwd with a hostname (zmx 1.x)', () => {
+  const sessions = parseZmxList(
+    [
+      `→ name=claude-secondary-reforge-tasks\tpid=328\tclients=1\tcreated=${CREATED}\tcwd=file://workbench-claude-7849bf4795-8pk95/workspace/app\tcmd=claude`,
+      `name=shell\tpid=4343\tclients=0\tcreated=${CREATED}\tcwd=file://workbench-claude-7849bf4795-8pk95/workspace\tcmd=bash`,
+      '',
+    ].join('\n'),
+  );
+  assert.deepEqual(sessions, [
+    {
+      name: 'claude-secondary-reforge-tasks',
+      pid: 328,
+      created: CREATED,
+      startDir: '/workspace/app',
+    },
+  ]);
+  const [session] = sessions;
+  assert.ok(session);
+  assert.equal(sessionFileMatches(sessionFile, session), true);
+  assert.equal(
+    sessionFileMatches({ ...sessionFile, cwd: '/workspace/other' }, session),
+    false,
+  );
+});
+
+void test('parseZmxList percent-decodes a file:// URL cwd (zmx 1.x)', () => {
+  const sessions = parseZmxList(
+    `→ name=dev\tpid=4242\tclients=1\tcreated=${CREATED}\tcwd=file://workbench-host/workspace/my%20app/%C3%A9t%C3%A9\tcmd=claude`,
+  );
+  const [session] = sessions;
+  assert.ok(session);
+  assert.equal(session.startDir, '/workspace/my app/été');
+  assert.equal(
+    sessionFileMatches(
+      { ...sessionFile, cwd: '/workspace/my app/été' },
+      session,
+    ),
+    true,
+  );
+});
+
 void test('parseZmxList leaves startDir empty without cwd or start_dir', () => {
   const sessions = parseZmxList(
     `name=dev\tpid=4242\tcreated=${CREATED}\tcmd=claude`,
