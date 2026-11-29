@@ -58,17 +58,16 @@ export async function syncIsolatedSkills(
   destinationDir: string,
   skillSources: readonly SkillSource[] = [],
 ): Promise<void> {
-  await fs.rm(destinationDir, { recursive: true, force: true });
-  await fs.mkdir(destinationDir, { recursive: true });
-
+  // Validate every source and destination name before touching the
+  // destination, so a bad configuration never erases installed skills.
   const seenDestinationNames = new Map<string, string>();
+  const copies: { sourceDir: string; destinationPath: string }[] = [];
 
   for (const source of skillSources) {
     await assertDirectoryExists(source.rootDir);
 
     for (const dirName of source.dirNames) {
       const sourceDir = path.join(source.rootDir, dirName);
-      const destinationPath = path.join(destinationDir, dirName);
 
       await assertDirectoryExists(sourceDir);
 
@@ -79,8 +78,18 @@ export async function syncIsolatedSkills(
         );
       }
 
-      await fs.cp(sourceDir, destinationPath, { recursive: true });
       seenDestinationNames.set(dirName, sourceDir);
+      copies.push({
+        sourceDir,
+        destinationPath: path.join(destinationDir, dirName),
+      });
     }
+  }
+
+  await fs.rm(destinationDir, { recursive: true, force: true });
+  await fs.mkdir(destinationDir, { recursive: true });
+
+  for (const { sourceDir, destinationPath } of copies) {
+    await fs.cp(sourceDir, destinationPath, { recursive: true });
   }
 }
