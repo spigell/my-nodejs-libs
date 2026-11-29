@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { type SkillSource, syncIsolatedSkills } from './isolated-skills.js';
+import { normalizeSafeName } from './safe-name.js';
 import { linkSharedStateFile } from './shared-state-link.js';
 
 export type CodexReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh';
@@ -194,7 +195,7 @@ export async function createCodexIsolation(args: {
   sharedCodexHome?: string | undefined;
   sharedStateFiles?: readonly string[] | undefined;
 }): Promise<CodexIsolationContext> {
-  const toolName = args.toolName.trim() || 'tool';
+  const toolName = normalizeSafeName(args.toolName, 'toolName');
   const isolatedHome = path.join(resolveIsolatedHomeRoot(), 'codex', toolName);
   const skillsDir = path.join(isolatedHome, 'skills');
   const configPath = path.join(isolatedHome, 'config.toml');

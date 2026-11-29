@@ -113,3 +113,31 @@ void test('createGeminiIsolation requires shared oauth_creds.json', async () => 
     /Missing required Gemini shared state file "oauth_creds\.json"/,
   );
 });
+
+void test('createGeminiIsolation rejects unsafe toolName and AGENT_NAME before filesystem changes', async () => {
+  const tempRoot = await fs.mkdtemp(
+    path.join(os.tmpdir(), 'gemini-isolation-'),
+  );
+  tempDirs.push(tempRoot);
+  const isolatedRoot = path.join(tempRoot, 'isolated');
+  process.env.GEMINI_ISOLATED_HOME_ROOT = isolatedRoot;
+  process.env.GEMINI_SHARED_HOME = path.join(tempRoot, 'shared-gemini');
+
+  process.env.AGENT_NAME = 'gemini';
+  for (const toolName of ['..', 'a/../../x', 'nested/name']) {
+    await assert.rejects(
+      createGeminiIsolation({ toolName }),
+      /toolName must be a single name/,
+    );
+  }
+
+  for (const agentName of ['..', 'a/../x']) {
+    process.env.AGENT_NAME = agentName;
+    await assert.rejects(
+      createGeminiIsolation({ toolName: 'task-runner' }),
+      /AGENT_NAME must be a single name/,
+    );
+  }
+
+  await assert.rejects(fs.access(isolatedRoot), /ENOENT/);
+});
