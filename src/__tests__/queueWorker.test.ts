@@ -169,6 +169,44 @@ void test('retry exhaustion logs permanent failure and releases a slot', async (
   ]);
 });
 
+void test('retries: 1 dispatches once and fails without retry', async (t) => {
+  const failures: { message: string; meta: Record<string, unknown> }[] = [];
+  const logging = new Logging('error');
+  t.mock.method(logging, 'clone', () => logging);
+  t.mock.method(
+    logging,
+    'error',
+    (message: string, meta: Record<string, unknown>) => {
+      failures.push({ message, meta });
+    },
+  );
+
+  let attempts = 0;
+  const worker = new TestQueueWorker(
+    async () => {
+      attempts++;
+      throw new Error('boom');
+    },
+    1,
+    logging,
+  );
+  worker.enqueueTask({
+    id: 'bad',
+    kind: 'work',
+    payload: 'failing',
+    retries: 1,
+  });
+
+  await nextTurn();
+  assert.equal(attempts, 1);
+  assert.deepEqual(failures, [
+    {
+      message: 'Task permanently failed',
+      meta: { id: 'bad', error: 'Maximum retries reached (1).' },
+    },
+  ]);
+});
+
 void test('task with an unregistered kind fails with a clear error and releases a slot', async (t) => {
   const failures: { message: string; meta: Record<string, unknown> }[] = [];
   const logging = new Logging('error');
