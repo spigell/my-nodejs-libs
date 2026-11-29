@@ -12,6 +12,7 @@ export type QueueTask<T = unknown> = {
   id: string;
   kind: string;
   payload: T;
+  /** Total number of attempts when greater than 0; 0 or omitted means one attempt without retry. */
   retries?: number;
 };
 
@@ -75,9 +76,10 @@ export abstract class QueueWorker<
         if (!task) continue;
         this.runningTasks++;
 
+        const retries = task.retries;
         const action =
-          task.retries && task.retries > 0
-            ? this.dispatchWithRetry(task)
+          retries && retries > 0
+            ? this.dispatchWithRetry(task, retries)
             : this.dispatch(task);
 
         action
@@ -108,9 +110,10 @@ export abstract class QueueWorker<
 
   private async dispatchWithRetry<K extends keyof Types>(
     task: QueueTask<Types[K]> & { kind: K },
+    retries: number,
   ): Promise<void> {
     const delay = 1000; // 1 second delay base
-    await simple(() => this.dispatch(task), task.retries ?? 3, delay);
+    await simple(() => this.dispatch(task), retries, delay);
   }
 
   private async dispatch<K extends keyof Types>(
