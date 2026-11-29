@@ -66,10 +66,13 @@ class TestWebSocketWorker extends WebSocketWorker {
 class FakeSocket extends EventEmitter {
   public pingCount = 0;
   public terminateCount = 0;
+  public respondToPing = true;
 
   public ping(): void {
     this.pingCount++;
-    this.emit('pong');
+    if (this.respondToPing) {
+      this.emit('pong');
+    }
   }
 
   public close(): void {
@@ -147,6 +150,32 @@ void test('stop during reconnect backoff cancels the pending connection', async 
 
   assert.equal(worker.sockets.length, 1);
   assert.equal(worker.sockets[0]!.terminateCount, 1);
+});
+
+void test('missing pong terminates the socket and reconnects', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const worker = new SocketTestWorker();
+  await worker.start();
+  const socket = worker.sockets[0]!;
+  socket.respondToPing = false;
+  socket.emit('open');
+
+  t.mock.timers.tick(30000);
+  assert.equal(socket.pingCount, 1);
+  assert.equal(socket.terminateCount, 0);
+
+  t.mock.timers.tick(29999);
+  assert.equal(socket.terminateCount, 0);
+  t.mock.timers.tick(1);
+  assert.equal(socket.terminateCount, 1);
+  assert.equal(socket.pingCount, 1);
+
+  t.mock.timers.tick(999);
+  assert.equal(worker.sockets.length, 1);
+  t.mock.timers.tick(1);
+  assert.equal(worker.sockets.length, 2);
+
+  worker.stop();
 });
 
 void test('stop while preparing prevents the initial connection', async () => {
