@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { type SkillSource, syncIsolatedSkills } from './isolated-skills.js';
+import { normalizeSafeName } from './safe-name.js';
 import { linkSharedStateFile } from './shared-state-link.js';
 
 const resolveSharedGeminiHome = () =>
@@ -35,8 +36,12 @@ export async function createGeminiIsolation(args: {
   extraEnv?: NodeJS.ProcessEnv | undefined;
   skillSources?: readonly SkillSource[] | undefined;
 }): Promise<GeminiIsolationContext> {
-  const agentName = (process.env.AGENT_NAME || 'gemini').trim() || 'gemini';
-  const toolName = args.toolName.trim() || 'tool';
+  const agentName = normalizeSafeName(
+    process.env.AGENT_NAME || '',
+    'AGENT_NAME',
+    'gemini',
+  );
+  const toolName = normalizeSafeName(args.toolName, 'toolName');
   const isolatedHome = path.join(
     resolveIsolatedHomeRoot(),
     agentName,

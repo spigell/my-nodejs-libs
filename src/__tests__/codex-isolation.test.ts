@@ -195,3 +195,24 @@ void test('createCodexIsolation requires shared auth.json', async () => {
     /Missing required Codex shared state file "auth\.json"/,
   );
 });
+
+void test('createCodexIsolation rejects unsafe toolName before filesystem changes', async () => {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-isolation-'));
+  tempDirs.push(tempRoot);
+  process.env.CODEX_ISOLATED_HOME_ROOT = tempRoot;
+  // With toolName '..' the isolated home would be <root> itself, so its
+  // skills dir <root>/skills would be removed by the skill sync.
+  const outsideSkill = path.join(tempRoot, 'skills', 'keep', 'SKILL.md');
+  await fs.mkdir(path.dirname(outsideSkill), { recursive: true });
+  await fs.writeFile(outsideSkill, 'keep\n');
+
+  for (const toolName of ['..', 'a/../../x', 'nested/name']) {
+    await assert.rejects(
+      createCodexIsolation({ toolName }),
+      /toolName must be a single name/,
+    );
+  }
+
+  await assert.rejects(fs.access(path.join(tempRoot, 'codex')), /ENOENT/);
+  assert.equal(await fs.readFile(outsideSkill, 'utf8'), 'keep\n');
+});
