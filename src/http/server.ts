@@ -68,6 +68,9 @@ export class Server {
     this.setHealthz(app);
     this.logger = app.logging.getLogger();
     this.app.use(createMiddleware(this.logger));
+    // Mount the router once, after the request-logging middleware, so every
+    // router route (internal and addRoute) gets x-request-id and request logs.
+    this.app.use(this.router);
 
     this.prom = new PromClient();
     this.addMetricsEndpoint(this.prom);
@@ -84,7 +87,6 @@ export class Server {
     this.router.get(InternalRoutes.Metrics, (req, res) => {
       prom.getExporter().getMetricsRequestHandler(req, res);
     });
-    this.app.use(this.router);
   }
 
   private setHealthz(app: App) {
@@ -92,7 +94,6 @@ export class Server {
       const status = await app.status();
       res.status(status.ready ? 200 : 500).send(status);
     });
-    this.app.use(this.router);
   }
 
   addRoute(
