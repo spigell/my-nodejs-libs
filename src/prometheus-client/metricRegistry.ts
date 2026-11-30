@@ -184,6 +184,13 @@ export class MetricRegistry {
   }
 
   private prefixOptions<T extends MetricInstrumentOptions>(options: T): T {
+    if (!PROMETHEUS_NAME.test(options.name)) {
+      this.prom.registrationError('invalid_definition');
+      throw new InvalidMetricDefinitionError(
+        options.name,
+        `metric names must match ${PROMETHEUS_NAME.source}`,
+      );
+    }
     return { ...options, name: `${this.subsystem}_${options.name}` };
   }
 

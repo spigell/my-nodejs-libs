@@ -166,6 +166,36 @@ void test('MetricRegistry validates definitions, labels, and values', async () =
   await metrics.shutdown();
 });
 
+void test('MetricRegistry rejects invalid names before adding the subsystem', async () => {
+  const metrics = new MetricRegistry({
+    subsystem: 'vlad',
+    meterName: 'invalid-name-test',
+  });
+
+  for (const create of [
+    (name: string) => metrics.counter({ name, help: 'Counter' }),
+    (name: string) => metrics.gauge({ name, help: 'Gauge' }),
+    (name: string) => metrics.histogram({ name, help: 'Histogram' }),
+  ]) {
+    for (const name of ['', '1requests']) {
+      assert.throws(
+        () => create(name),
+        (error: unknown) => {
+          assert.ok(error instanceof InvalidMetricDefinitionError);
+          assert.equal(error.metricName, name);
+          return true;
+        },
+      );
+    }
+  }
+
+  assert.match(
+    (await metrics.collect()).body,
+    /prom_client_registration_errors_total\{reason="invalid_definition"\} 6/,
+  );
+  await metrics.shutdown();
+});
+
 void test('Gauge replacement is atomic and removal releases cardinality', async () => {
   const metrics = new MetricRegistry({
     subsystem: 'test',
