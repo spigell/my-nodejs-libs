@@ -3,6 +3,22 @@ import assert from 'node:assert/strict';
 
 import { RetryError, simple } from '../utils/retry.js';
 
+void test('simple rejects invalid retry counts before calling the function', async () => {
+  for (const retries of [0, -1, NaN, Infinity, -Infinity, 1.5]) {
+    let calls = 0;
+
+    await assert.rejects(
+      () =>
+        simple(async () => {
+          calls++;
+          return 'ok';
+        }, retries),
+      /The number of retries must be a positive finite integer\./,
+    );
+    assert.equal(calls, 0);
+  }
+});
+
 void test('simple retries with exponential backoff and returns attempt count', async (t) => {
   let attempts = 0;
   const delays: number[] = [];
