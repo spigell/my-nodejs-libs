@@ -69,7 +69,11 @@ const sanitizeValue = (
   }
 
   seen.add(value);
-  return sanitizeRecord(value, depth + 1, seen);
+  try {
+    return sanitizeRecord(value, depth + 1, seen);
+  } finally {
+    seen.delete(value);
+  }
 };
 
 const sanitizeRecord = (
