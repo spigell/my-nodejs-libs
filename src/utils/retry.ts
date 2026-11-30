@@ -23,8 +23,8 @@ export async function simple<T>(
   retries: number = 3,
   delay: number = 1000,
 ): Promise<{ result: T; tries: number }> {
-  if (retries < 1) {
-    throw new Error('The number of retries must be at least 1.');
+  if (!Number.isFinite(retries) || !Number.isInteger(retries) || retries < 1) {
+    throw new Error('The number of retries must be a positive finite integer.');
   }
 
   let attempts = 0;
