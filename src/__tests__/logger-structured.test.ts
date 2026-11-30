@@ -104,6 +104,25 @@ void test('structured logs replace circular metadata references', () => {
   });
 });
 
+void test('structured logs keep shared metadata references in full', () => {
+  const { logging, records } = captureLogging();
+  const shared = { id: 'job-1' };
+
+  logging.info('record references', { a: shared, b: shared });
+  logging.info('array references', { items: [shared, shared] });
+
+  const [record, arrayRecord] = records();
+  assert.ok(record);
+  assert.ok(arrayRecord);
+  assert.deepEqual(record.data, {
+    a: { id: 'job-1' },
+    b: { id: 'job-1' },
+  });
+  assert.deepEqual(arrayRecord.data, {
+    items: [{ id: 'job-1' }, { id: 'job-1' }],
+  });
+});
+
 void test('structured logs serialize errors, dates and bigints and truncate deep metadata', () => {
   const { logging, records } = captureLogging();
   const err = new Error('boom');
