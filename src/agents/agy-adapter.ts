@@ -102,7 +102,10 @@ export type AgyModelSelection = {
 };
 
 const DISPLAY_EFFORT_SUFFIX = /^(.*\S)\s*\((low|medium|high)\)$/i;
-const ID_EFFORT_SUFFIX = /^([a-z0-9][a-z0-9.-]*)-(low|medium|high)$/;
+// agy 1.5.19 also lists `-xhigh` variants (gemini-4-neon-xhigh); an effort
+// switches such a model to its matching variant like any other, since agy
+// rejects an effort-suffixed id combined with `--effort`.
+const ID_EFFORT_SUFFIX = /^([a-z0-9][a-z0-9.-]*)-(low|medium|high|xhigh)$/;
 const MODEL_ID = /^[a-z0-9][a-z0-9.-]*$/;
 
 const capitalize = (value: string): string =>

@@ -688,3 +688,22 @@ void test('v0.8.3 resolveAgyFamilies logic maps every agy slug to its correct fa
     );
   }
 });
+
+void test('agy 1.5.19 Gemini 4 and Orchestrator ids resolve to the shared gemini family', () => {
+  const ids = [
+    'gemini-4-neon-xhigh', 'gemini-4-neon-high', 'gemini-4-neon-medium', 'gemini-4-neon-low',
+    'gemini-4-carbon-high', 'gemini-4-carbon-medium', 'gemini-4-carbon-low',
+    'gemini-4-hydrogen-xhigh', 'gemini-4-hydrogen-high', 'gemini-4-hydrogen-medium', 'gemini-4-hydrogen-low',
+    'gemini-pro-orchestrator-neon', 'gemini-pro-orchestrator', 'gemini-pro-orchestrator-argon',
+  ];
+  for (const id of ids) {
+    const entry = MODEL_SLUG_MAP[id];
+    assert.ok(entry, `${id} must be in the catalogue`);
+    assert.equal(entry.slug, id);
+    assert.equal(entry.family, 'gemini', `${id} draws on the Gemini Models quota`);
+  }
+  assert.equal(resolveModelSlug('Gemini 4 Neon (XHigh)'), 'gemini-4-neon-xhigh');
+  assert.equal(resolveModelSlug('Orchestrator (Carbon)'), 'gemini-pro-orchestrator');
+  assert.equal(resolveModelSlug('Orchestrator (Argon)'), 'gemini-pro-orchestrator-argon');
+  assert.equal(getModelSlugEntry('Gemini 4 Hydrogen')?.family, 'gemini');
+});
