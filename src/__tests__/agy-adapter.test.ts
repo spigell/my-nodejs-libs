@@ -357,3 +357,14 @@ void test('agyAdapter ignores unknown events instead of throwing', () => {
   assert.equal(outcome.ok && outcome.text, 'done');
   assert.equal(outcome.ok && outcome.usage, null);
 });
+
+void test('resolveAgyModelSelection switches xhigh ids to the asked effort instead of adding --effort', () => {
+  assert.deepEqual(resolveAgyModelSelection('gemini-4-neon-xhigh', 'medium'), {
+    model: 'gemini-4-neon-medium',
+    effortDropped: false,
+  });
+  assert.deepEqual(resolveAgyModelSelection('gemini-4-hydrogen-low', 'high'), {
+    model: 'gemini-4-hydrogen-high',
+    effortDropped: false,
+  });
+});

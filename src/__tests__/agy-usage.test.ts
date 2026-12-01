@@ -201,7 +201,7 @@ void test('evaluator accepts the captured raw agy sidecar body for every agy slu
   const normalized = parseAgyUsage(stdout);
   const slugs = Object.keys(MODEL_SLUG_MAP).filter((slug) =>
     /^gemini-|^claude-(opus|sonnet)-5-5-(high|medium|low)$|^gpt-oss-120b-medium$/.test(slug));
-  assert.equal(slugs.length, 21);
+  assert.equal(slugs.length, 35);
   const policy = { fiveHourMaxPercent: 80 };
   const now = Date.parse('2026-10-17T12:00:00Z');
   for (const slug of slugs) {
@@ -713,5 +713,56 @@ void test('getAgyUsage times out instead of blocking the caller', async () => {
       timeoutMs: 250,
     }),
     /timed out after 250ms/,
+  );
+});
+
+void test('parseAgyUsage tracks only the families a group lists (December 2026 catalogue)', () => {
+  // agy 1.5.19 after the Gemini 4 switch: the group names still say "GPT", but
+  // no GPT model is listed, and Argon has no dedicated quota any more.
+  const payload = JSON.stringify({
+    event: 'command_result',
+    command: {
+      name: 'usage',
+      data: {
+        groups: [
+          {
+            name: 'Gemini Models',
+            description:
+              'Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen, Orchestrator (Neon), Orchestrator (Carbon), Orchestrator (Argon)',
+            buckets: [
+              { id: 'gemini-weekly', window: 'weekly', remaining_fraction: 1, reset_time: '2026-12-08T06:10:29Z' },
+              { id: 'gemini-5h', window: '5h', remaining_fraction: 1, reset_time: '2026-12-01T11:10:29Z' },
+            ],
+          },
+          {
+            name: 'Claude and GPT models',
+            description: 'Models within this group: Claude Opus 5.5, Claude Sonnet 5.5',
+            buckets: [
+              { id: '3p-weekly', window: 'weekly', remaining_fraction: 0.58, reset_time: '2026-12-02T07:49:00Z' },
+              { id: '3p-5h', window: '5h', remaining_fraction: 0.96, reset_time: '2026-12-01T11:10:10Z' },
+            ],
+          },
+        ],
+      },
+    },
+  });
+  const usage = parseAgyUsage(payload);
+  assert.deepEqual(usage.groups[0]?.families, ['gemini']);
+  assert.deepEqual(usage.groups[1]?.families, ['claude']);
+  assert.equal(usage.families.gemini?.group_name, 'Gemini Models');
+  assert.equal(usage.families.claude?.group_name, 'Claude and GPT models');
+  assert.equal(usage.families.argon, null);
+  assert.equal(usage.families.gpt, null);
+});
+
+void test('resolveAgyFamilies reads a GPT family from the group name only when no models are listed', () => {
+  assert.deepEqual(
+    resolveAgyFamilies('Claude and GPT models', 'Models within this group: Claude Opus 5.5'),
+    ['claude'],
+  );
+  assert.deepEqual(resolveAgyFamilies('Claude and GPT models'), ['claude', 'gpt']);
+  assert.deepEqual(
+    resolveAgyFamilies('Gemini 4 Argon', 'Models within this group: Gemini 4 Argon'),
+    ['argon'],
   );
 });

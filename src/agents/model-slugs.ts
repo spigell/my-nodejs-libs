@@ -9,6 +9,97 @@ export type ModelSlugEntry = {
 
 export const MODEL_SLUG_MAP: Readonly<Record<string, ModelSlugEntry>> =
   Object.freeze({
+    // Agy Gemini 4 (agy 1.5.19, 2026-12-01). Ids from `agy models`; the effort
+    // is part of the id. Argon has no dedicated quota any more: Orchestrator
+    // (Argon) draws on the shared "Gemini Models" group, so it is family gemini.
+    'gemini-4-neon-xhigh': {
+      slug: 'gemini-4-neon-xhigh',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Neon', 'Gemini 4 Neon (XHigh)'],
+      displayNames: ['Gemini 4 Neon', 'Gemini 4 Neon (XHigh)'],
+    },
+    'gemini-4-neon-high': {
+      slug: 'gemini-4-neon-high',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Neon', 'Gemini 4 Neon (High)'],
+      displayNames: ['Gemini 4 Neon', 'Gemini 4 Neon (High)'],
+    },
+    'gemini-4-neon-medium': {
+      slug: 'gemini-4-neon-medium',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Neon', 'Gemini 4 Neon (Medium)'],
+      displayNames: ['Gemini 4 Neon', 'Gemini 4 Neon (Medium)'],
+    },
+    'gemini-4-neon-low': {
+      slug: 'gemini-4-neon-low',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Neon', 'Gemini 4 Neon (Low)'],
+      displayNames: ['Gemini 4 Neon', 'Gemini 4 Neon (Low)'],
+    },
+    'gemini-4-carbon-high': {
+      slug: 'gemini-4-carbon-high',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Carbon', 'Gemini 4 Carbon (High)'],
+      displayNames: ['Gemini 4 Carbon', 'Gemini 4 Carbon (High)'],
+    },
+    'gemini-4-carbon-medium': {
+      slug: 'gemini-4-carbon-medium',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Carbon', 'Gemini 4 Carbon (Medium)'],
+      displayNames: ['Gemini 4 Carbon', 'Gemini 4 Carbon (Medium)'],
+    },
+    'gemini-4-carbon-low': {
+      slug: 'gemini-4-carbon-low',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Carbon', 'Gemini 4 Carbon (Low)'],
+      displayNames: ['Gemini 4 Carbon', 'Gemini 4 Carbon (Low)'],
+    },
+    'gemini-4-hydrogen-xhigh': {
+      slug: 'gemini-4-hydrogen-xhigh',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Hydrogen', 'Gemini 4 Hydrogen (XHigh)'],
+      displayNames: ['Gemini 4 Hydrogen', 'Gemini 4 Hydrogen (XHigh)'],
+    },
+    'gemini-4-hydrogen-high': {
+      slug: 'gemini-4-hydrogen-high',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Hydrogen', 'Gemini 4 Hydrogen (High)'],
+      displayNames: ['Gemini 4 Hydrogen', 'Gemini 4 Hydrogen (High)'],
+    },
+    'gemini-4-hydrogen-medium': {
+      slug: 'gemini-4-hydrogen-medium',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Hydrogen', 'Gemini 4 Hydrogen (Medium)'],
+      displayNames: ['Gemini 4 Hydrogen', 'Gemini 4 Hydrogen (Medium)'],
+    },
+    'gemini-4-hydrogen-low': {
+      slug: 'gemini-4-hydrogen-low',
+      family: 'gemini',
+      usageNames: ['Gemini 4 Hydrogen', 'Gemini 4 Hydrogen (Low)'],
+      displayNames: ['Gemini 4 Hydrogen', 'Gemini 4 Hydrogen (Low)'],
+    },
+    // Agy Orchestrators: no effort in the id.
+    'gemini-pro-orchestrator-neon': {
+      slug: 'gemini-pro-orchestrator-neon',
+      family: 'gemini',
+      usageNames: ['Orchestrator (Neon)'],
+      displayNames: ['Orchestrator (Neon)'],
+    },
+    'gemini-pro-orchestrator': {
+      slug: 'gemini-pro-orchestrator',
+      family: 'gemini',
+      usageNames: ['Orchestrator (Carbon)'],
+      displayNames: ['Orchestrator (Carbon)'],
+    },
+    'gemini-pro-orchestrator-argon': {
+      slug: 'gemini-pro-orchestrator-argon',
+      family: 'gemini',
+      usageNames: ['Orchestrator (Argon)'],
+      displayNames: ['Orchestrator (Argon)'],
+    },
+    // Retired by agy on 2026-12-01 (`--model` rejects them): Gemini 3.x Flash
+    // and Pro, Gemini 4 Argon and GPT-OSS. Kept until the agent seeds stop
+    // naming them; remove in the next release.
     // Agy Gemini Flash
     'gemini-3.8-flash-high': {
       slug: 'gemini-3.8-flash-high',

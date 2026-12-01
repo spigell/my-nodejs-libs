@@ -352,14 +352,20 @@ export function resolveAgyFamilies(
     (AGY_MODEL_FAMILIES as readonly string[]).includes(value);
 
   if (groupModels.length > 0) {
+    // Argon is its own family only while it has a dedicated quota group (one
+    // named for Argon). Listed in a shared group, as "Orchestrator (Argon)" is
+    // in "Gemini Models", it draws on that group's quota and counts as Gemini.
+    const dedicatedArgon = name.toLowerCase().includes('argon');
+    const groupFamily = (family: AgyModelFamily): AgyModelFamily =>
+      family === 'argon' && !dedicatedArgon ? 'gemini' : family;
     for (const model of groupModels) {
       const slugEntry = getModelSlugEntry(model);
       if (slugEntry && isAgyFamily(slugEntry.family)) {
-        addFamily(slugEntry.family);
+        addFamily(groupFamily(slugEntry.family));
       }
       const lower = model.toLowerCase();
       if (lower.includes('argon')) {
-        addFamily('argon');
+        addFamily(groupFamily('argon'));
       } else if (lower.includes('gemini')) {
         addFamily('gemini');
       }
@@ -370,11 +376,20 @@ export function resolveAgyFamilies(
         addFamily('gpt');
       }
     }
+    // A listed model set is authoritative: the group name is a label that can
+    // outlive its models ("Claude and GPT models" listing only Claude), and a
+    // family read from it would track a quota for models agy no longer offers.
+    if (families.length > 0) {
+      return families;
+    }
   }
 
+  // A catalogued model's family is authoritative: `gemini-pro-orchestrator-argon`
+  // names Argon but draws on the Gemini quota, and a second family read from
+  // the text would make the usage gate refuse it as ambiguous.
   const slugEntry = getModelSlugEntry(name);
   if (slugEntry && isAgyFamily(slugEntry.family)) {
-    addFamily(slugEntry.family);
+    return [slugEntry.family];
   }
 
   const lowerName = name.toLowerCase();
