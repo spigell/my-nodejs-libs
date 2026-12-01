@@ -15,7 +15,11 @@ function failConfig(message: string): never {
   process.exit(2);
 }
 
-const readNonNegativeInt = (name: string, fallback: number): number => {
+const readNonNegativeInt = (
+  name: string,
+  fallback: number,
+  max = Number.MAX_SAFE_INTEGER,
+): number => {
   const raw = process.env[name]?.trim();
   if (!raw) {
     return fallback;
@@ -23,6 +27,9 @@ const readNonNegativeInt = (name: string, fallback: number): number => {
   const value = Number.parseInt(raw, 10);
   if (!Number.isInteger(value) || value < 0 || String(value) !== raw) {
     return failConfig(`${name} must be a non-negative integer, got "${raw}"`);
+  }
+  if (value > max) {
+    return failConfig(`${name} must be at most ${max}, got "${raw}"`);
   }
   return value;
 };
@@ -34,7 +41,7 @@ if (!isAgentUsageKind(agent)) {
   );
 }
 
-const port = readNonNegativeInt('PORT', 8080);
+const port = readNonNegativeInt('PORT', 8080, 65535);
 const cacheTtlMs = readNonNegativeInt(
   'USAGE_CACHE_TTL_MS',
   AGENT_USAGE_DEFAULT_CACHE_TTL_MS[agent],
