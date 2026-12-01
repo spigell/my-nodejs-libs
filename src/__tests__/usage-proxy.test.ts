@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import {
@@ -861,4 +863,15 @@ void test('createAgentUsageProxy exports usage gauges and drops windows that dis
   } finally {
     await proxy.stop();
   }
+});
+
+void test('agent-usage-proxy bin rejects PORT above 65535 as a config error', () => {
+  const bin = fileURLToPath(new URL('../bin/agent-usage-proxy.js', import.meta.url));
+  const result = spawnSync(process.execPath, [bin], {
+    env: { ...process.env, PORT: '70000', USAGE_AGENT: 'codex' },
+    encoding: 'utf8',
+    timeout: 10_000,
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /PORT must be at most 65535, got "70000"/);
 });
