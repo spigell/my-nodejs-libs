@@ -59,3 +59,41 @@ void test('simple wraps the last error in RetryError', async () => {
     },
   );
 });
+
+void test('simple rejects invalid delays before calling the function', async () => {
+  for (const delay of [-1, -0.5, NaN, Infinity, -Infinity]) {
+    let calls = 0;
+
+    await assert.rejects(
+      () =>
+        simple(
+          () => {
+            calls++;
+            return Promise.resolve('ok');
+          },
+          3,
+          delay,
+        ),
+      /The retry delay must be a non-negative finite number\./,
+    );
+    assert.equal(calls, 0);
+  }
+});
+
+void test('simple accepts a zero delay', async () => {
+  let attempts = 0;
+
+  const result = await simple(
+    () => {
+      attempts++;
+      if (attempts < 2) {
+        return Promise.reject(new Error('fail'));
+      }
+      return Promise.resolve('ok');
+    },
+    3,
+    0,
+  );
+
+  assert.deepEqual(result, { result: 'ok', tries: 2 });
+});

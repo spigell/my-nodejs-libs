@@ -26,6 +26,9 @@ export async function simple<T>(
   if (!Number.isFinite(retries) || !Number.isInteger(retries) || retries < 1) {
     throw new Error('The number of retries must be a positive finite integer.');
   }
+  if (!Number.isFinite(delay) || delay < 0) {
+    throw new Error('The retry delay must be a non-negative finite number.');
+  }
 
   let attempts = 0;
   let lastError: Error | null = null;
