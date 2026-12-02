@@ -151,6 +151,17 @@ void test('structured logs serialize errors, dates and bigints and truncate deep
   assert.equal(JSON.stringify(data.deep).includes('[Truncated]'), true);
 });
 
+void test('structured logs serialize invalid dates instead of throwing', () => {
+  const { logging, records } = captureLogging();
+
+  logging.info('bad date', { at: new Date('not-a-date'), nested: { at: new Date(NaN) } });
+
+  const [record] = records();
+  assert.ok(record);
+  assert.equal(record.data.at, 'Invalid Date');
+  assert.deepEqual(record.data.nested, { at: 'Invalid Date' });
+});
+
 void test('structured logs merge labels into data and redact sensitive labels', () => {
   const { logging, records } = captureLogging();
   logging.setLabel('service', 'billing');
