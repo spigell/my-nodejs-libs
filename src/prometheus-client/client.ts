@@ -204,6 +204,7 @@ export class GaugeMetric {
       );
       const key = this.client.labelKey(attributes);
       if (candidate.has(key)) {
+        this.client.rejectObservation('invalid_labels');
         throw new InvalidMetricLabelsError(
           this.context.emittedName,
           'the replacement contains a duplicate label set',

@@ -240,6 +240,40 @@ void test('Gauge replacement is atomic and removal releases cardinality', async 
   await metrics.shutdown();
 });
 
+void test('Gauge replacement rejects duplicate labels without changing samples', async () => {
+  const metrics = new MetricRegistry({
+    subsystem: 'test',
+    meterName: 'gauge-duplicate-test',
+  });
+  const gauge = metrics.gauge({
+    name: 'workers',
+    help: 'Workers by state',
+    labelNames: ['state'],
+  });
+
+  gauge.replace([
+    { value: 2, labels: { state: 'ready' } },
+    { value: 1, labels: { state: 'busy' } },
+  ]);
+  assert.throws(
+    () =>
+      gauge.replace([
+        { value: 4, labels: { state: 'ready' } },
+        { value: 5, labels: { state: 'ready' } },
+      ]),
+    InvalidMetricLabelsError,
+  );
+
+  const body = (await metrics.collect()).body;
+  assert.match(body, /test_workers\{state="ready"\} 2/);
+  assert.match(body, /test_workers\{state="busy"\} 1/);
+  assert.match(
+    body,
+    /prom_client_observations_rejected_total\{reason="invalid_labels"\} 1/,
+  );
+  await metrics.shutdown();
+});
+
 void test('Cardinality drops new series by default and reports rejection', async () => {
   const metrics = new MetricRegistry({
     subsystem: 'test',
