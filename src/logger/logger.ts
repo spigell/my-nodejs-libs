@@ -42,7 +42,7 @@ const sanitizeValue = (
   }
 
   if (value instanceof Date) {
-    return value.toISOString();
+    return Number.isNaN(value.getTime()) ? 'Invalid Date' : value.toISOString();
   }
 
   if (typeof value === 'bigint') {
