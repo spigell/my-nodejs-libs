@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import process from 'node:process';
 
 import {
+  DEFAULT_GEMINI_CLI_MODEL,
   agyAdapter,
   claudeAdapter,
   CliRunner,
@@ -38,6 +39,50 @@ void test('geminiAdapter detects interactive login prompts', () => {
       text: 'Error: interactive login required before continuing',
     }),
     'Gemini authentication required. The CLI is waiting for interactive OAuth login.',
+  );
+});
+
+void test('geminiAdapter uses the default model when model is missing or blank', () => {
+  const expected = [
+    '--yolo',
+    '--model',
+    DEFAULT_GEMINI_CLI_MODEL,
+    '--output-format',
+    'stream-json',
+    '--prompt',
+    'Do work',
+  ];
+
+  assert.deepEqual(geminiAdapter.buildCliArgs({ prompt: 'Do work' }), expected);
+  assert.deepEqual(
+    geminiAdapter.buildCliArgs({ prompt: 'Do work', model: '  ' }),
+    expected,
+  );
+});
+
+void test('geminiAdapter passes directories and session to the CLI', () => {
+  assert.deepEqual(
+    geminiAdapter.buildCliArgs({
+      prompt: 'Do work',
+      model: 'gemini-custom',
+      includeDirectories: ['/first', '/second'],
+      sessionId: 'session-1',
+    }),
+    [
+      '--yolo',
+      '--model',
+      'gemini-custom',
+      '--output-format',
+      'stream-json',
+      '--prompt',
+      'Do work',
+      '--include-directories',
+      '/first',
+      '--include-directories',
+      '/second',
+      '--resume',
+      'session-1',
+    ],
   );
 });
 
@@ -78,6 +123,43 @@ void test('geminiAdapter finalizes text and token usage from JSONL events', () =
   });
 });
 
+void test('geminiAdapter appends deltas and replaces text on a full message', () => {
+  const state: EngineState = {
+    finalResult: null,
+    lastAssistantText: '',
+    rawStdout: '',
+    rawStderr: '',
+  };
+
+  geminiAdapter.consumeEvent(state, {
+    type: 'message',
+    role: 'assistant',
+    delta: true,
+    content: 'Hello',
+  });
+  geminiAdapter.consumeEvent(state, {
+    type: 'message',
+    message: { role: 'assistant', delta: true, content: ' world' },
+  });
+  assert.equal(state.lastAssistantText, 'Hello world');
+
+  geminiAdapter.consumeEvent(state, {
+    type: 'message',
+    role: 'assistant',
+    content: 'Final',
+  });
+  assert.equal(state.lastAssistantText, 'Final');
+  geminiAdapter.consumeEvent(state, {
+    type: 'result',
+    status: 'success',
+  });
+  assert.deepEqual(geminiAdapter.finalize(state), {
+    ok: true,
+    text: 'Final',
+    usage: null,
+  });
+});
+
 function finalizeGeminiResult(result: Record<string, unknown>) {
   const state: EngineState = {
     finalResult: null,
@@ -88,6 +170,26 @@ function finalizeGeminiResult(result: Record<string, unknown>) {
   geminiAdapter.consumeEvent(state, { type: 'result', ...result });
   return geminiAdapter.finalize(state);
 }
+
+void test('geminiAdapter rejects a missing terminal result', () => {
+  const state: EngineState = {
+    finalResult: null,
+    lastAssistantText: 'Done.',
+    rawStdout: '',
+    rawStderr: '',
+  };
+  assert.throws(
+    () => geminiAdapter.finalize(state),
+    /Gemini parser error: missing terminal result event/,
+  );
+});
+
+void test('geminiAdapter rejects success without assistant text', () => {
+  assert.throws(
+    () => finalizeGeminiResult({ status: 'success' }),
+    /Gemini parser error: success result without assistant text/,
+  );
+});
 
 void test('geminiAdapter reports the error message and type on failure', () => {
   assert.deepEqual(
