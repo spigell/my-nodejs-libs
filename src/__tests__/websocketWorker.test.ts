@@ -58,6 +58,10 @@ class TestWebSocketWorker extends WebSocketWorker {
     this.enqueueParsedMessage(message);
   }
 
+  public getLoggerForTest(): Logging {
+    return this.logger;
+  }
+
   public releaseFirstMessage(): void {
     this.deferred?.resolve();
   }
@@ -102,6 +106,56 @@ class PreparingSocketWorker extends SocketTestWorker {
     return this.preparation.promise;
   }
 }
+
+void test('socket messages parse supported raw data formats', async (t) => {
+  const message = JSON.stringify({ kind: 'received', data: { id: 1 } });
+  const bytes = Buffer.from(message);
+  const cases = [
+    { name: 'string', data: message },
+    { name: 'Buffer', data: bytes },
+    { name: 'Buffer[]', data: [bytes.subarray(0, 10), bytes.subarray(10)] },
+    { name: 'ArrayBuffer', data: Uint8Array.from(bytes).buffer },
+  ];
+
+  for (const { name, data } of cases) {
+    await t.test(name, async () => {
+      const worker = new SocketTestWorker();
+      await worker.start();
+      worker.sockets[0]!.emit('message', data);
+
+      assert.deepEqual(worker.processedKinds, ['received']);
+      worker.stop();
+    });
+  }
+});
+
+void test('socket messages reject invalid JSON or missing required fields', async (t) => {
+  const cases = [
+    { name: 'invalid JSON', data: '{' },
+    { name: 'null', data: 'null' },
+    { name: 'array', data: '[]' },
+    { name: 'string', data: '"hello"' },
+    { name: 'missing kind', data: '{"data":1}' },
+    { name: 'non-string kind', data: '{"kind":1,"data":1}' },
+    { name: 'missing data', data: '{"kind":"received"}' },
+  ];
+
+  for (const { name, data } of cases) {
+    await t.test(name, async (t) => {
+      const worker = new SocketTestWorker();
+      const errors: string[] = [];
+      t.mock.method(worker.getLoggerForTest(), 'error', (message: string) => {
+        errors.push(message);
+      });
+      await worker.start();
+      worker.sockets[0]!.emit('message', data);
+
+      assert.deepEqual(worker.processedKinds, []);
+      assert.deepEqual(errors, ['WS: Received an invalid message']);
+      worker.stop();
+    });
+  }
+});
 
 void test('WebSocketWorker processes the queued latest message after unlock', async () => {
   const worker = new TestWebSocketWorker();
