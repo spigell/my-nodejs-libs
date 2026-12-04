@@ -71,7 +71,13 @@ const shutdown = (signal: string): void => {
   proxy
     .stop()
     .then(() => process.exit(0))
-    .catch(() => process.exit(1));
+    .catch((error: unknown) => {
+      logging.error('shutdown failed', {
+        signal,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      process.exit(1);
+    });
 };
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
