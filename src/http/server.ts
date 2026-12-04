@@ -189,10 +189,16 @@ export class Server {
 
     // Handle WebSocket upgrades for `/streams`
     this.httpServer.on('upgrade', (request, socket, head) => {
-      const reqUrl = new URL(
-        request.url ?? '',
-        `http://${request.headers.host}`,
-      );
+      let reqUrl: URL;
+      try {
+        reqUrl = new URL(request.url ?? '', `http://${request.headers.host}`);
+      } catch {
+        // The Host header and URL are untrusted client input; do not log them.
+        this.logger.warn('rejected websocket upgrade with malformed url');
+        socket.write('HTTP/1.1 400 Bad Request\r\n\r\n');
+        socket.destroy();
+        return;
+      }
 
       if (reqUrl.pathname !== InternalRoutes.Streams) {
         socket.write('HTTP/1.1 404 Not Found\r\n\r\n');

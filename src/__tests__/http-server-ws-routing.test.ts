@@ -7,7 +7,7 @@ import {
   type IncomingMessage,
   type Server as HttpServer,
 } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import WebSocket from 'ws';
 
 import { Logging } from '../logger/logger.js';
@@ -80,6 +80,53 @@ void test('Server rejects upgrades for unknown kinds, missing kinds, and other p
     assert.equal(await expectRejected(`${baseUrl}/streams`), 400);
     assert.equal(await expectRejected(`${baseUrl}/other?kind=prices`), 404);
     assert.deepEqual(connections, []);
+  } finally {
+    await server.stop();
+  }
+});
+
+const sendRawUpgrade = async (port: number, host: string): Promise<string> => {
+  const socket = connect(port, '127.0.0.1');
+  await once(socket, 'connect');
+  const chunks: Buffer[] = [];
+  socket.on('data', (chunk: Buffer) => chunks.push(chunk));
+  socket.write(
+    [
+      'GET /streams?kind=prices HTTP/1.1',
+      `Host: ${host}`,
+      'Connection: Upgrade',
+      'Upgrade: websocket',
+      'Sec-WebSocket-Version: 13',
+      'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+      '',
+      '',
+    ].join('\r\n'),
+  );
+  try {
+    // Bounded wait: without the fix the server never answers or closes.
+    await once(socket, 'close', { signal: AbortSignal.timeout(2000) });
+  } finally {
+    socket.destroy();
+  }
+  return Buffer.concat(chunks).toString('latin1');
+};
+
+void test('Server rejects upgrades with a malformed Host header with 400', async () => {
+  const { server, connections, baseUrl } = await startServer();
+  try {
+    const port = Number(new URL(baseUrl).port);
+    const response = await sendRawUpgrade(port, 'bad host');
+    assert.ok(
+      response.startsWith('HTTP/1.1 400'),
+      `unexpected response: ${JSON.stringify(response)}`,
+    );
+    assert.deepEqual(connections, []);
+
+    const ws = new WebSocket(`${baseUrl}/streams?kind=prices`);
+    const [data] = (await once(ws, 'message')) as [Buffer];
+    assert.equal(data.toString(), 'hello');
+    ws.close();
+    await once(ws, 'close');
   } finally {
     await server.stop();
   }
