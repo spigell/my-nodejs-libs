@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { type SkillSource, syncIsolatedSkills } from './isolated-skills.js';
+import { normalizeSafeName } from './safe-name.js';
 import { linkSharedStateFile } from './shared-state-link.js';
 
 export const DEFAULT_AGY_MODEL = 'Gemini 3.5 Flash (Medium)';
@@ -31,8 +32,12 @@ export async function createAgyIsolation(args: {
   extraEnv?: NodeJS.ProcessEnv | undefined;
   skillSources?: readonly SkillSource[] | undefined;
 }): Promise<AgyIsolationContext> {
-  const agentName = (process.env.AGENT_NAME || 'agy').trim() || 'agy';
-  const toolName = args.toolName.trim() || 'tool';
+  const agentName = normalizeSafeName(
+    process.env.AGENT_NAME || '',
+    'AGENT_NAME',
+    'agy',
+  );
+  const toolName = normalizeSafeName(args.toolName, 'toolName');
   const isolatedHome = path.join(
     resolveIsolatedHomeRoot(),
     agentName,
