@@ -106,6 +106,32 @@ void test('MetricRegistry exposes counters, gauges, histograms, and info', async
   await metrics.shutdown();
 });
 
+void test('MetricRegistry copies default histogram boundaries', async () => {
+  const boundaries = [0.01, 0.05, 0.1];
+  const metrics = new MetricRegistry({
+    subsystem: 'vlad',
+    meterName: 'vlad-control-api',
+    defaultHistogramBoundaries: boundaries,
+  });
+  boundaries[1] = 5;
+  boundaries.push(-1);
+
+  const duration = metrics.histogram({
+    name: 'request_duration_seconds',
+    help: 'Request duration',
+  });
+  duration.record(0.042);
+
+  const snapshot = await metrics.collect();
+  assert.match(
+    snapshot.body,
+    /vlad_request_duration_seconds_bucket\{[^}]*le="0.05"[^}]*\} 1/,
+  );
+  assert.doesNotMatch(snapshot.body, /le="5"/);
+  assert.doesNotMatch(snapshot.body, /le="-1"/);
+  await metrics.shutdown();
+});
+
 void test('MetricRegistry validates definitions, labels, and values', async () => {
   const metrics = new MetricRegistry({
     subsystem: 'vlad',

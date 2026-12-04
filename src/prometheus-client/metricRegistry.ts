@@ -82,7 +82,9 @@ export class MetricRegistry {
     }
     this.subsystem = optionsOrSubsystem.subsystem;
     this.defaultHistogramBoundaries =
-      optionsOrSubsystem.defaultHistogramBoundaries;
+      optionsOrSubsystem.defaultHistogramBoundaries === undefined
+        ? undefined
+        : [...optionsOrSubsystem.defaultHistogramBoundaries];
     if (this.defaultHistogramBoundaries !== undefined) {
       validateHistogramBoundaries(
         this.defaultHistogramBoundaries,
