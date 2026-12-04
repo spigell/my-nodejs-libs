@@ -239,3 +239,28 @@ void test('createAgyIsolation writes timeoutSeconds to mcp_config.json', async (
     },
   );
 });
+
+void test('createAgyIsolation rejects unsafe toolName and AGENT_NAME before filesystem changes', async () => {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-isolation-'));
+  tempDirs.push(tempRoot);
+  const userHome = path.join(tempRoot, 'home');
+  process.env.HOME = userHome;
+
+  process.env.AGENT_NAME = 'agy';
+  for (const toolName of ['..', 'a/../../x', 'nested/name']) {
+    await assert.rejects(
+      createAgyIsolation({ toolName }),
+      /toolName must be a single name/,
+    );
+  }
+
+  for (const agentName of ['..', 'a/b', 'a/../x']) {
+    process.env.AGENT_NAME = agentName;
+    await assert.rejects(
+      createAgyIsolation({ toolName: 'task-runner' }),
+      /AGENT_NAME must be a single name/,
+    );
+  }
+
+  await assert.rejects(fs.access(userHome), /ENOENT/);
+});
