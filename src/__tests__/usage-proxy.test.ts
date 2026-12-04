@@ -875,3 +875,51 @@ void test('agent-usage-proxy bin rejects PORT above 65535 as a config error', ()
   assert.equal(result.status, 2);
   assert.match(result.stderr, /PORT must be at most 65535, got "70000"/);
 });
+
+for (const [agent, expected] of [
+  [undefined, 'USAGE_AGENT must be one of: claude, codex, agy; got ""'],
+  ['unknown', 'USAGE_AGENT must be one of: claude, codex, agy; got "unknown"'],
+] as const) {
+  void test(`agent-usage-proxy bin rejects ${agent ?? 'missing'} USAGE_AGENT`, () => {
+    const bin = fileURLToPath(
+      new URL('../bin/agent-usage-proxy.js', import.meta.url),
+    );
+    const result = spawnSync(process.execPath, [bin], {
+      env: { ...process.env, USAGE_AGENT: agent },
+      encoding: 'utf8',
+      timeout: 10_000,
+    });
+    assert.equal(result.status, 2);
+    assert.equal(result.stderr, `${expected}\n`);
+  });
+}
+
+for (const [name, value] of [
+  ['USAGE_CACHE_TTL_MS', '1.5'],
+  ['USAGE_CACHE_TTL_MS', '-1'],
+  ['USAGE_POLL_INTERVAL_MS', '1.5'],
+  ['USAGE_POLL_INTERVAL_MS', '-1'],
+] as const) {
+  void test(`agent-usage-proxy bin rejects ${name}=${value}`, () => {
+    const bin = fileURLToPath(
+      new URL('../bin/agent-usage-proxy.js', import.meta.url),
+    );
+    const result = spawnSync(process.execPath, [bin], {
+      env: {
+        ...process.env,
+        USAGE_AGENT: 'codex',
+        PORT: '8080',
+        USAGE_CACHE_TTL_MS: '0',
+        USAGE_POLL_INTERVAL_MS: '0',
+        [name]: value,
+      },
+      encoding: 'utf8',
+      timeout: 10_000,
+    });
+    assert.equal(result.status, 2);
+    assert.equal(
+      result.stderr,
+      `${name} must be a non-negative integer, got "${value}"\n`,
+    );
+  });
+}
