@@ -168,6 +168,7 @@ void test('createAgyIsolation writes the default model when settings omit it', a
     trustedWorkspaces?: string[];
   };
 
+  assert.equal(DEFAULT_AGY_MODEL, 'Gemini 4 Neon (Medium)');
   assert.equal(settingsJson.model, DEFAULT_AGY_MODEL);
   assert.deepEqual(settingsJson.trustedWorkspaces, ['/spigell-reforge-ai']);
 });

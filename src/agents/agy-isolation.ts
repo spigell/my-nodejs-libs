@@ -2,10 +2,16 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { type SkillSource, syncIsolatedSkills } from './isolated-skills.js';
+import { MODEL_SLUG_MAP } from './model-slugs.js';
 import { normalizeSafeName } from './safe-name.js';
 import { linkSharedStateFile } from './shared-state-link.js';
 
-export const DEFAULT_AGY_MODEL = 'Gemini 3.5 Flash (Medium)';
+// agy retired the Gemini 3.x models on 2026-12-01; fall back to the model the
+// registry agy agents run, using the display name model-slugs lists for it.
+export const DEFAULT_AGY_MODEL =
+  MODEL_SLUG_MAP['gemini-4-neon-medium']?.displayNames.find((name) =>
+    name.endsWith('(Medium)'),
+  ) ?? 'Gemini 4 Neon (Medium)';
 const AGY_SHARED_OAUTH_TOKEN_PATH =
   '/home/ubuntu/.gemini/antigravity-cli/antigravity-oauth-token';
 
