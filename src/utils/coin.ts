@@ -15,6 +15,21 @@ export class Coin {
    * @returns The amount adjusted for the coin's decimals.
    */
   toPretty(amount: number): string {
+    if (
+      Number.isSafeInteger(amount) &&
+      Number.isInteger(this.decimals) &&
+      this.decimals >= 0 &&
+      this.decimals <= 100
+    ) {
+      if (this.decimals === 0) return amount.toString();
+
+      const digits = Math.abs(amount)
+        .toString()
+        .padStart(this.decimals + 1, '0');
+      const split = digits.length - this.decimals;
+      return `${amount < 0 ? '-' : ''}${digits.slice(0, split)}.${digits.slice(split)}`;
+    }
+
     return (amount * Math.pow(10, -this.decimals)).toFixed(this.decimals);
   }
 
