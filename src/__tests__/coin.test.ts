@@ -16,6 +16,13 @@ void test('Coin.toPretty preserves six decimal places', () => {
   assert.equal(coin.toPretty(1000000), '1.000000');
 });
 
+void test('Coin.toPretty preserves raw units at the safe integer limit', () => {
+  const coin = new Coin('micro', 'MICRO', 6);
+
+  assert.equal(coin.toPretty(Number.MAX_SAFE_INTEGER), '9007199254.740991');
+  assert.equal(coin.toPretty(-1), '-0.000001');
+});
+
 void test('Coin.toRawAmount converts zero-decimal amounts', () => {
   const coin = new Coin('whole', 'WHOLE', 0);
 
