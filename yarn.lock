@@ -148,14 +148,21 @@
   dependencies:
     "@opentelemetry/semantic-conventions" "^1.29.0"
 
-"@opentelemetry/exporter-prometheus@0.301.0":
-  version "0.301.0"
-  resolved "https://registry.yarnpkg.com/@opentelemetry/exporter-prometheus/-/exporter-prometheus-0.301.0.tgz#1283085f3fead225eb0db0e6f1eff7bd7263d0f4"
-  integrity sha512-I0n68f/Vr4Rq7dUmuwVRInkIU8eYe9TL6mxmDW2c2fAgJDhCQ/OA/AwI6r7ux8QwAIRtm4SuJ2FWmsiiMPJfVQ==
+"@opentelemetry/core@3.1.2":
+  version "3.1.2"
+  resolved "https://registry.yarnpkg.com/@opentelemetry/core/-/core-3.1.2.tgz#1fda9527dade060c04fd1dfdeb2f4fd8cb690570"
+  integrity sha512-Vbur9GXZq8dev/3urTac9519yJjQohCOyWBl1F2wF8oLvBmHo13QYL5VmBJUaU2GVyoGzYwv/tupCv/34s79OQ==
   dependencies:
-    "@opentelemetry/core" "3.1.0"
-    "@opentelemetry/resources" "3.1.0"
-    "@opentelemetry/sdk-metrics" "3.1.0"
+    "@opentelemetry/semantic-conventions" "^1.29.0"
+
+"@opentelemetry/exporter-prometheus@0.302.0":
+  version "0.302.0"
+  resolved "https://registry.yarnpkg.com/@opentelemetry/exporter-prometheus/-/exporter-prometheus-0.302.0.tgz#e3079e014a60815444457e06803a463f1c79e425"
+  integrity sha512-L7eLd+K1P1sXZLGq58djszkCr0FnvTnoSTt7UfCQMbTRwJ3zuLrTHJgtLOopTdX8tJ710e74a4PXIfojVEY4YQ==
+  dependencies:
+    "@opentelemetry/core" "3.1.2"
+    "@opentelemetry/resources" "3.1.2"
+    "@opentelemetry/sdk-metrics" "3.1.2"
     "@opentelemetry/semantic-conventions" "^1.29.0"
 
 "@opentelemetry/resources@3.1.0":
@@ -166,6 +173,14 @@
     "@opentelemetry/core" "3.1.0"
     "@opentelemetry/semantic-conventions" "^1.29.0"
 
+"@opentelemetry/resources@3.1.2":
+  version "3.1.2"
+  resolved "https://registry.yarnpkg.com/@opentelemetry/resources/-/resources-3.1.2.tgz#95a6a6252f857187801d99d5ff22f87a43cf9163"
+  integrity sha512-/ac9vd4ociBgZmFSJp/p6E5FR3FAf2/q0wHpybVZnw7o6Xm4HVNh83HUxvq8LzDftqREtMO8bkyl3bou6Hayiw==
+  dependencies:
+    "@opentelemetry/core" "3.1.2"
+    "@opentelemetry/semantic-conventions" "^1.29.0"
+
 "@opentelemetry/sdk-metrics@3.1.0":
   version "3.1.0"
   resolved "https://registry.yarnpkg.com/@opentelemetry/sdk-metrics/-/sdk-metrics-3.1.0.tgz#0fd7a987dc0420ef17e3cab0a483414ee2f96bc3"
@@ -173,6 +188,14 @@
   dependencies:
     "@opentelemetry/core" "3.1.0"
     "@opentelemetry/resources" "3.1.0"
+
+"@opentelemetry/sdk-metrics@3.1.2":
+  version "3.1.2"
+  resolved "https://registry.yarnpkg.com/@opentelemetry/sdk-metrics/-/sdk-metrics-3.1.2.tgz#df1d5c9af1869f4e421327726e16101276df652b"
+  integrity sha512-YtvERiB1MNAU3KXe0f5MEW1ShaVZz4avY8ugM0Tp2BQQ1H1MCMLy4cPmCig48mCsArrsxDxKkASZAw+vTHkGxQ==
+  dependencies:
+    "@opentelemetry/core" "3.1.2"
+    "@opentelemetry/resources" "3.1.2"
 
 "@opentelemetry/semantic-conventions@^1.29.0":
   version "1.40.0"
