@@ -343,3 +343,28 @@ void test('Collection is concurrent and shutdown is idempotent', async () => {
   assert.throws(() => gauge.set(0), MetricsShutdownError);
   await assert.rejects(metrics.collect(), MetricsShutdownError);
 });
+
+void test('MetricRegistry leaves legacy keys unchanged when registration fails', async () => {
+  const prom = new PromClient();
+  const metrics = new MetricRegistry('legacy', prom);
+  const original = { name: 'jobs', type: 'counter', help: 'Jobs' };
+  metrics.registerMetric('jobs', original, { kind: 'a' });
+
+  assert.throws(() => {
+    metrics.registerMetric('jobs_duplicate', original, { kind: 'a' });
+  }, /Duplicate counter metric registration/);
+  assert.throws(() => metrics.getMetricByKey('jobs_duplicate'), /No metric/);
+
+  assert.throws(() => {
+    metrics.registerMetric(
+      'jobs',
+      { name: 'jobs', type: 'counter', help: 'Replaced' },
+      { kind: 'a' },
+    );
+  }, /Duplicate counter metric registration/);
+  assert.deepEqual(metrics.getMetricByKey('jobs'), {
+    ...original,
+    name: 'legacy_jobs',
+  });
+  await prom.shutdown();
+});

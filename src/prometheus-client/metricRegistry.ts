@@ -128,7 +128,6 @@ export class MetricRegistry {
     metric: MetricDefinition,
     labels: Record<string, string>,
   ): void {
-    this.metrics[key] = metric;
     const name = `${this.subsystem}_${metric.name}`;
     switch (metric.type) {
       case 'gauge':
@@ -138,6 +137,7 @@ export class MetricRegistry {
         this.prom.registerObservableCounter(name, metric.help, labels);
         break;
     }
+    this.metrics[key] = metric;
   }
 
   counter(options: MetricInstrumentOptions): CounterMetric {
