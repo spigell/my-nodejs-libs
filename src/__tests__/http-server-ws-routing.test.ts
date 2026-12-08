@@ -122,3 +122,40 @@ void test('Server rejects upgrades with a malformed Host header with 400', async
     await server.stop();
   }
 });
+
+void test('Server survives a malformed WebSocket client frame', async () => {
+  const { server, baseUrl } = await startServer();
+  const socket = connect(Number(new URL(baseUrl).port), '127.0.0.1');
+  try {
+    await once(socket, 'connect');
+    const upgrade = once(socket, 'data', {
+      signal: AbortSignal.timeout(2000),
+    });
+    socket.write(
+      [
+        'GET /streams?kind=prices HTTP/1.1',
+        'Host: 127.0.0.1',
+        'Connection: Upgrade',
+        'Upgrade: websocket',
+        'Sec-WebSocket-Version: 13',
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+        '',
+        '',
+      ].join('\r\n'),
+    );
+    const [response] = (await upgrade) as [Buffer];
+    assert.ok(response.toString('latin1').startsWith('HTTP/1.1 101'));
+
+    const closed = once(socket, 'close', {
+      signal: AbortSignal.timeout(2000),
+    });
+    socket.write(Buffer.from([0x81, 0x01, 0x61])); // Unmasked text frame.
+    await closed;
+
+    const health = await fetch(`${baseUrl.replace('ws:', 'http:')}/healthz`);
+    assert.equal(health.status, 200);
+  } finally {
+    socket.destroy();
+    await server.stop();
+  }
+});

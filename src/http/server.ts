@@ -139,6 +139,13 @@ export class Server {
       ws.on('pong', () => {
         managedSocket.isAlive = true;
       });
+      ws.on('error', (error) => {
+        this.logger.warn('websocket client error', {
+          app: managedSocket.appId,
+          error: error.message,
+        });
+        ws.terminate();
+      });
 
       this.logger.info('client connected', {
         app: appId,
