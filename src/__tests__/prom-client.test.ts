@@ -368,3 +368,24 @@ void test('MetricRegistry leaves legacy keys unchanged when registration fails',
   });
   await prom.shutdown();
 });
+
+void test('MetricRegistry rejects unknown legacy metric types without storing the key', async () => {
+  const prom = new PromClient();
+  const metrics = new MetricRegistry('legacy', prom);
+
+  assert.throws(
+    () =>
+      metrics.registerMetric(
+        'jobs',
+        { name: 'jobs', type: 'histogram', help: 'Jobs' },
+        {},
+      ),
+    (error) => {
+      assert.ok(error instanceof InvalidMetricDefinitionError);
+      assert.match(error.message, /legacy_jobs.*gauge or counter/);
+      return true;
+    },
+  );
+  assert.throws(() => metrics.getMetricBykey('jobs'), /No metric/);
+  await prom.shutdown();
+});
