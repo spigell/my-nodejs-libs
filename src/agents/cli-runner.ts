@@ -325,6 +325,9 @@ export class CliRunner {
       once: true,
     });
 
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+
     child.stdout.on('data', (chunk) => {
       const text = normalizeChunk(chunk);
       normalizedOptions.onStdout?.(text);

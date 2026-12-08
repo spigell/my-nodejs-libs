@@ -803,6 +803,41 @@ for (const [label, adapter, events] of [
   });
 }
 
+void test('CliRunner preserves UTF-8 characters split across stdout chunks', async () => {
+  const output = `${JSON.stringify({
+    type: 'item.completed',
+    item: { type: 'agent_message', text: 'привет' },
+  })}\n${JSON.stringify(codexSuccess[1])}\n`;
+  const stdout: string[] = [];
+  const runner = new CliRunner({
+    command: process.execPath,
+    adapter: {
+      ...codexAdapter,
+      buildCliArgs() {
+        return [
+          '-e',
+          [
+            `const output = Buffer.from(${JSON.stringify(output)});`,
+            "const splitAt = output.indexOf(Buffer.from('п')) + 1;",
+            'process.stdout.write(output.subarray(0, splitAt));',
+            'setTimeout(() => process.stdout.write(output.subarray(splitAt)), 25);',
+          ].join(''),
+        ];
+      },
+    },
+    cwd: process.cwd(),
+    logger: { info() {} },
+  });
+
+  const result = await runner.run('fixture', {
+    onStdout: (chunk) => stdout.push(chunk),
+  });
+
+  assert.equal(result.text, 'привет');
+  assert.equal(stdout.join(''), output);
+  assert.deepEqual(result.warnings, []);
+});
+
 void test('a renamed agy wrapper retains its declared exit policy', async () => {
   const adapter: CliAdapter = { ...agyAdapter, name: 'agy-wrapper' };
   assert.equal(adapter.exitPolicy, 'require-zero');
