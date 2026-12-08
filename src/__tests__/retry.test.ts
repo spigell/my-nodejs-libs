@@ -9,9 +9,9 @@ void test('simple rejects invalid retry counts before calling the function', asy
 
     await assert.rejects(
       () =>
-        simple(async () => {
+        simple(() => {
           calls++;
-          return 'ok';
+          return Promise.resolve('ok');
         }, retries),
       /The number of retries must be a positive finite integer\./,
     );

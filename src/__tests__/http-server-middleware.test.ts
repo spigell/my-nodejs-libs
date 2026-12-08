@@ -1,21 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { createServer, type Server as HttpServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { Server as HttpServer } from 'node:http';
 
 import { Logging } from '../logger/logger.js';
 import { X_REQUEST_ID_HEADER } from '../logger/middleware.js';
 import { Server } from '../http/server.js';
-
-const getFreePort = async (): Promise<number> => {
-  const probe = createServer();
-  probe.listen(0);
-  await once(probe, 'listening');
-  const { port } = probe.address() as AddressInfo;
-  await new Promise<void>((resolve) => probe.close(() => resolve()));
-  return port;
-};
+import { getFreePort } from './helpers/free-port.js';
 
 const startServer = async () => {
   const logging = new Logging('error');
