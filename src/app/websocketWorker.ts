@@ -89,7 +89,17 @@ export abstract class WebSocketWorker extends Worker {
     this.logger.info('WS: connection', {
       url: this.url,
     });
-    const socket = this.createWebSocket() as ManagedClientWebSocket;
+    let socket: ManagedClientWebSocket;
+    try {
+      socket = this.createWebSocket() as ManagedClientWebSocket;
+    } catch (error) {
+      this.logger.error('WS: got error', {
+        url: this.url,
+        errorMessage: toError(error),
+      });
+      this.reconnect();
+      return;
+    }
     this.ws = socket;
 
     socket.on('open', () => this.onOpen(socket));
@@ -168,8 +178,8 @@ export abstract class WebSocketWorker extends Worker {
     this.reconnectTimeout = setTimeout(() => {
       this.reconnectTimeout = undefined;
       if (!this.stopped) {
+        this.reconnectDelay = Math.min(this.reconnectDelay * 2, this.maxDelay);
         this.connect();
-        this.reconnectDelay *= 2; // Exponential backoff (max 30s)
       }
     }, delay);
   }

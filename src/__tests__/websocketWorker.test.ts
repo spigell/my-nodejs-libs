@@ -99,6 +99,20 @@ class SocketTestWorker extends TestWebSocketWorker {
   }
 }
 
+class ThrowingSocketWorker extends SocketTestWorker {
+  public failuresRemaining = 0;
+  public attempts = 0;
+
+  protected createWebSocket(): WebSocket {
+    this.attempts++;
+    if (this.failuresRemaining > 0) {
+      this.failuresRemaining--;
+      throw new Error('socket construction failed');
+    }
+    return super.createWebSocket();
+  }
+}
+
 class PreparingSocketWorker extends SocketTestWorker {
   public preparation = createDeferred();
 
@@ -259,5 +273,49 @@ void test('unexpected closes reconnect with bounded exponential backoff', async 
     assert.equal(worker.sockets.length, count + 1);
   }
 
+  worker.stop();
+});
+
+void test('socket construction failures keep reconnecting with bounded backoff', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const worker = new ThrowingSocketWorker();
+  const errors: Error[] = [];
+  t.mock.method(
+    worker.getLoggerForTest(),
+    'error',
+    (message: string, details: { errorMessage: Error }) => {
+      assert.equal(message, 'WS: got error');
+      errors.push(details.errorMessage);
+    },
+  );
+  worker.failuresRemaining = 1;
+  await worker.start();
+  assert.equal(worker.sockets.length, 0);
+  t.mock.timers.tick(999);
+  assert.equal(worker.attempts, 1);
+  t.mock.timers.tick(1);
+  assert.equal(worker.sockets.length, 1);
+  worker.sockets[0]!.emit('open');
+
+  worker.failuresRemaining = 8;
+  worker.sockets[0]!.emit('close');
+
+  for (const delay of [1000, 2000, 4000, 8000, 16000, 30000, 30000, 30000]) {
+    const attempts: number = worker.attempts;
+    t.mock.timers.tick(delay - 1);
+    assert.equal(worker.attempts, attempts);
+    t.mock.timers.tick(1);
+    assert.equal(worker.attempts, attempts + 1);
+    assert.equal(worker.sockets.length, 1);
+  }
+
+  assert.equal(errors.length, 9);
+  assert.ok(
+    errors.every((error) => error.message === 'socket construction failed'),
+  );
+  t.mock.timers.tick(29999);
+  assert.equal(worker.sockets.length, 1);
+  t.mock.timers.tick(1);
+  assert.equal(worker.sockets.length, 2);
   worker.stop();
 });
