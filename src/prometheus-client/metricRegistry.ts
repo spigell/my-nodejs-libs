@@ -136,6 +136,12 @@ export class MetricRegistry {
       case 'counter':
         this.prom.registerObservableCounter(name, metric.help, labels);
         break;
+      default:
+        this.prom.registrationError('invalid_definition');
+        throw new InvalidMetricDefinitionError(
+          name,
+          'type must be gauge or counter',
+        );
     }
     this.metrics[key] = metric;
   }
