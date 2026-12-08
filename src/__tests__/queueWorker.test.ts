@@ -183,9 +183,9 @@ void test('retries: 1 dispatches once and fails without retry', async (t) => {
 
   let attempts = 0;
   const worker = new TestQueueWorker(
-    async () => {
+    () => {
       attempts++;
-      throw new Error('boom');
+      return Promise.reject(new Error('boom'));
     },
     1,
     logging,
