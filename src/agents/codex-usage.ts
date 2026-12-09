@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { isJsonObject } from './json-guards.js';
 
 export const CODEX_USAGE_ENDPOINT =
   'https://chatgpt.com/backend-api/wham/usage';
@@ -611,8 +612,4 @@ function readOptionalBoolean(
     return fallback;
   }
   return readBoolean(value, fieldName);
-}
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }

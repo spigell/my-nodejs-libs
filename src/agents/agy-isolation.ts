@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { type SkillSource, syncIsolatedSkills } from './isolated-skills.js';
+import { isJsonObject, isPositiveNumber } from './json-guards.js';
 import { MODEL_SLUG_MAP } from './model-slugs.js';
 import { normalizeSafeName } from './safe-name.js';
 import { linkSharedStateFile } from './shared-state-link.js';
@@ -145,7 +146,7 @@ export function normalizeAgyMcpConfig(mcpConfig: unknown): unknown {
     ...(mcpConfig as Record<string, unknown>),
     mcpServers: Object.fromEntries(
       Object.entries(servers).map(([name, server]) => {
-        if (!isRecord(server) || !('timeout' in server)) {
+        if (!isJsonObject(server) || !('timeout' in server)) {
           return [name, server];
         }
         const { timeout, ...rest } = server;
@@ -159,18 +160,10 @@ export function normalizeAgyMcpConfig(mcpConfig: unknown): unknown {
 }
 
 function mcpServersOf(mcpConfig: unknown): Record<string, unknown> | undefined {
-  if (!isRecord(mcpConfig) || !isRecord(mcpConfig.mcpServers)) {
+  if (!isJsonObject(mcpConfig) || !isJsonObject(mcpConfig.mcpServers)) {
     return undefined;
   }
   return mcpConfig.mcpServers;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isPositiveNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
 function resolveIsolatedHomeRoot(): string {
