@@ -1,3 +1,6 @@
+// Node coerces timer delays above 2^31 - 1 ms to 1 ms, so cap backoff there.
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
+
 const sleep = async (delayMs: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, delayMs);
@@ -47,8 +50,8 @@ export async function simple<T>(
           lastError,
         );
       }
-      // Exponential backoff with delay
-      await sleep(delay * 2 ** (attempts - 1));
+      // Exponential backoff with delay, capped to Node's maximum timer delay
+      await sleep(Math.min(delay * 2 ** (attempts - 1), MAX_TIMER_DELAY_MS));
     }
   }
 
