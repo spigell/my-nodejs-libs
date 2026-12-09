@@ -1,5 +1,6 @@
 import { spawn as defaultSpawn } from 'node:child_process';
 import type { SpawnOptions } from 'node:child_process';
+import { isJsonObject } from './json-guards.js';
 import { getModelSlugEntry } from './model-slugs.js';
 
 export const AGY_USAGE_COMMAND = 'agy';
@@ -91,8 +92,6 @@ export type GetAgyUsageOptions = {
   signal?: AbortSignal;
   spawn?: typeof defaultSpawn;
 };
-
-type JsonObject = Record<string, unknown>;
 
 export async function getAgyUsage(
   options: GetAgyUsageOptions = {},
@@ -513,8 +512,4 @@ function readFraction(value: unknown, fieldName: string): number {
     );
   }
   return fraction;
-}
-
-function isJsonObject(value: unknown): value is JsonObject {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }

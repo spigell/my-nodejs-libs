@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { type SkillSource, syncIsolatedSkills } from './isolated-skills.js';
+import { isJsonObject, isPositiveNumber } from './json-guards.js';
 import { normalizeSafeName } from './safe-name.js';
 import { linkSharedStateFile } from './shared-state-link.js';
 
@@ -125,7 +126,7 @@ export function normalizeClaudeMcpConfig(
   mcpConfig: unknown,
   extraEnv?: NodeJS.ProcessEnv,
 ): unknown {
-  if (!isRecord(mcpConfig) || !isRecord(mcpConfig.mcpServers)) {
+  if (!isJsonObject(mcpConfig) || !isJsonObject(mcpConfig.mcpServers)) {
     return mcpConfig;
   }
   const toolTimeoutMs = Number(extraEnv?.MCP_TOOL_TIMEOUT);
@@ -133,7 +134,7 @@ export function normalizeClaudeMcpConfig(
     ...mcpConfig,
     mcpServers: Object.fromEntries(
       Object.entries(mcpConfig.mcpServers).map(([name, server]) => {
-        if (!isRecord(server) || server.timeout !== undefined) {
+        if (!isJsonObject(server) || server.timeout !== undefined) {
           return [name, server];
         }
         const { timeoutSeconds, ...rest } = server;
@@ -147,14 +148,6 @@ export function normalizeClaudeMcpConfig(
       }),
     ),
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function isPositiveNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
 async function syncClaudeAgents(
