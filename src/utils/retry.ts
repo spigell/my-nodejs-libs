@@ -1,3 +1,5 @@
+import { toError } from './errors.js';
+
 // Node coerces timer delays above 2^31 - 1 ms to 1 ms, so cap backoff there.
 const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 
@@ -5,9 +7,6 @@ const sleep = async (delayMs: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, delayMs);
   });
-
-const toError = (error: unknown): Error =>
-  error instanceof Error ? error : new Error(String(error));
 
 export class RetryError extends Error {
   attempts: number;
