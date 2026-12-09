@@ -5,13 +5,11 @@ import { MetricRegistry } from '../prometheus-client/metricRegistry.js';
 import { Logging } from '../logger/logger.js';
 import { X_APP_ID_HEADER } from '../http/server.js';
 import type { WebSocketMessage } from '../http/server.js';
+import { toError } from '../utils/errors.js';
 
 type ManagedClientWebSocket = WebSocket & {
   isAlive: boolean;
 };
-
-const toError = (error: unknown): Error =>
-  error instanceof Error ? error : new Error(String(error));
 
 const rawDataToString = (data: RawData): string => {
   if (typeof data === 'string') {

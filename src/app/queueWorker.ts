@@ -2,11 +2,9 @@ import type { MetricRegistry } from '../prometheus-client/metricRegistry.js';
 import { Logging } from '../logger/logger.js';
 import { PeriodicWorker } from './periodicWorker.js';
 import { simple } from '../utils/retry.js';
+import { toError } from '../utils/errors.js';
 
 type QueueTaskPayloadMap = Record<string, unknown>;
-
-const toError = (error: unknown): Error =>
-  error instanceof Error ? error : new Error(String(error));
 
 export type QueueTask<T = unknown> = {
   id: string;

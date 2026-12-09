@@ -1,4 +1,5 @@
 import { Logging } from '../logger/logger.js';
+import { toError } from '../utils/errors.js';
 import { MetricRegistry } from '../prometheus-client/metricRegistry.js';
 import type { MetricDefinition } from '../prometheus-client/metricRegistry.js';
 import { Worker } from './worker.js';
@@ -98,7 +99,7 @@ export abstract class PeriodicWorker extends Worker {
       await this.run();
       this.updateStatus({ ready: true, error: '' });
     } catch (error) {
-      const err = error instanceof Error ? error : new Error(String(error));
+      const err = toError(error);
       this.logger.error(`got error from run()`, {
         error: err.name,
         errorMessage: err.message,
