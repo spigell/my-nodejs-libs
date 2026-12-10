@@ -143,3 +143,35 @@ void test('Server broadcast sends JSON only to open clients of the given kind', 
     await server.stop();
   }
 });
+
+void test('Server broadcast continues after a client send throws', async () => {
+  const server = newServer();
+  const clients: WebSocket[] = [];
+  try {
+    let connections = 0;
+    server.addWsHandler('prices', (ws) => {
+      if (++connections === 1) {
+        ws.send = () => {
+          throw new Error('send failed');
+        };
+      }
+    });
+    const port = await startServer(server);
+    const url = `ws://127.0.0.1:${port}/streams?kind=prices`;
+    const broken = new WebSocket(url);
+    const healthy = new WebSocket(url);
+    clients.push(broken, healthy);
+    await Promise.all([once(broken, 'open'), once(healthy, 'open')]);
+
+    const message = { kind: 'prices', data: { btc: 1 } };
+    const received = once(healthy, 'message', {
+      signal: AbortSignal.timeout(2000),
+    });
+    assert.doesNotThrow(() => server.broadcast(message));
+    const [data] = (await received) as [Buffer];
+    assert.equal(data.toString(), JSON.stringify(message));
+  } finally {
+    for (const ws of clients) ws.terminate();
+    await server.stop();
+  }
+});
