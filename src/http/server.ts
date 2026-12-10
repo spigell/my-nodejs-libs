@@ -270,7 +270,14 @@ export class Server {
 
     wsServer.clients.forEach((client) => {
       if (client.readyState === WebSocket.OPEN) {
-        client.send(jsonMessage);
+        try {
+          client.send(jsonMessage);
+        } catch (error) {
+          this.logger.warn('websocket broadcast send failed', {
+            app: (client as ManagedServerWebSocket).appId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
       }
     });
   }
