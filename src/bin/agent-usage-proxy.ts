@@ -66,7 +66,12 @@ logging.info('agent usage proxy listening', {
   poll_interval_ms: pollIntervalMs,
 });
 
+let shuttingDown = false;
 const shutdown = (signal: string): void => {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
   logging.info('shutting down', { signal });
   proxy
     .stop()

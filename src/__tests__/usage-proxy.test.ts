@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -874,6 +874,54 @@ void test('agent-usage-proxy bin rejects PORT above 65535 as a config error', ()
   });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /PORT must be at most 65535, got "70000"/);
+});
+
+void test('agent-usage-proxy bin shuts down once on repeated signals', async () => {
+  const bin = fileURLToPath(new URL('../bin/agent-usage-proxy.js', import.meta.url));
+  const child = spawn(process.execPath, [bin], {
+    env: {
+      ...process.env,
+      USAGE_AGENT: 'agy',
+      USAGE_POLL_INTERVAL_MS: '0',
+      PORT: '0',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  let signalsSent = false;
+  const result = await new Promise<{ code: number | null; signal: NodeJS.Signals | null }>(
+    (resolve, reject) => {
+      const timeout = setTimeout(() => {
+        child.kill('SIGKILL');
+        reject(new Error(`proxy did not exit after repeated signals: ${output}`));
+      }, 10_000);
+      child.stdout.on('data', (chunk: Buffer) => {
+        output += chunk.toString();
+        if (!signalsSent && output.includes('agent usage proxy listening')) {
+          signalsSent = true;
+          setTimeout(() => {
+            child.kill('SIGTERM');
+            child.kill('SIGINT');
+          }, 50);
+        }
+      });
+      child.stderr.on('data', (chunk: Buffer) => {
+        output += chunk.toString();
+      });
+      child.on('error', (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      });
+      child.on('close', (code, signal) => {
+        clearTimeout(timeout);
+        resolve({ code, signal });
+      });
+    },
+  );
+  assert.equal(signalsSent, true, output);
+  assert.deepEqual(result, { code: 0, signal: null }, output);
+  assert.equal(output.match(/shutting down/g)?.length, 1, output);
+  assert.doesNotMatch(output, /shutdown failed/);
 });
 
 for (const [agent, expected] of [
