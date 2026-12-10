@@ -300,6 +300,80 @@ void test('Gauge replacement rejects duplicate labels without changing samples',
   await metrics.shutdown();
 });
 
+void test('Gauge replacement throws on a series limit without changing samples', async () => {
+  const metrics = new MetricRegistry({
+    subsystem: 'test',
+    meterName: 'gauge-limit-throw-test',
+    seriesLimit: 2,
+    seriesLimitBehavior: 'throw',
+  });
+  const gauge = metrics.gauge({
+    name: 'workers',
+    help: 'Workers by state',
+    labelNames: ['state'],
+  });
+
+  gauge.replace([
+    { value: 2, labels: { state: 'ready' } },
+    { value: 1, labels: { state: 'busy' } },
+  ]);
+  assert.throws(
+    () =>
+      gauge.replace([
+        { value: 4, labels: { state: 'ready' } },
+        { value: 3, labels: { state: 'busy' } },
+        { value: 1, labels: { state: 'failed' } },
+      ]),
+    MetricSeriesLimitError,
+  );
+
+  const body = (await metrics.collect()).body;
+  assert.match(body, /test_workers\{state="ready"\} 2/);
+  assert.match(body, /test_workers\{state="busy"\} 1/);
+  assert.doesNotMatch(body, /test_workers\{state="failed"\}/);
+  await metrics.shutdown();
+});
+
+void test('Gauge replacement drops a series limit and keeps existing samples writable', async () => {
+  const metrics = new MetricRegistry({
+    subsystem: 'test',
+    meterName: 'gauge-limit-drop-test',
+    seriesLimit: 2,
+  });
+  const gauge = metrics.gauge({
+    name: 'workers',
+    help: 'Workers by state',
+    labelNames: ['state'],
+  });
+
+  gauge.replace([
+    { value: 2, labels: { state: 'ready' } },
+    { value: 1, labels: { state: 'busy' } },
+  ]);
+  assert.doesNotThrow(() =>
+    gauge.replace([
+      { value: 4, labels: { state: 'ready' } },
+      { value: 3, labels: { state: 'busy' } },
+      { value: 1, labels: { state: 'failed' } },
+    ]),
+  );
+
+  let body = (await metrics.collect()).body;
+  assert.match(body, /test_workers\{state="ready"\} 2/);
+  assert.match(body, /test_workers\{state="busy"\} 1/);
+  assert.doesNotMatch(body, /test_workers\{state="failed"\}/);
+  assert.match(
+    body,
+    /prom_client_observations_rejected_total\{reason="series_limit"\} 1/,
+  );
+
+  gauge.set(5, { state: 'ready' });
+  body = (await metrics.collect()).body;
+  assert.match(body, /test_workers\{state="ready"\} 5/);
+  assert.match(body, /test_workers\{state="busy"\} 1/);
+  await metrics.shutdown();
+});
+
 void test('Cardinality drops new series by default and reports rejection', async () => {
   const metrics = new MetricRegistry({
     subsystem: 'test',
