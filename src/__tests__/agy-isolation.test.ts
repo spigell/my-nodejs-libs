@@ -13,14 +13,14 @@ import {
 const originalHome = process.env.HOME;
 const originalAgentName = process.env.AGENT_NAME;
 const tempDirs: string[] = [];
-const realLstat = fs.lstat;
+const realStat = fs.stat;
 const realReadlink = fs.readlink;
 const realSymlink = fs.symlink;
 
 afterEach(async () => {
   process.env.HOME = originalHome;
   process.env.AGENT_NAME = originalAgentName;
-  fs.lstat = realLstat;
+  fs.stat = realStat;
   fs.readlink = realReadlink;
   fs.symlink = realSymlink;
   await Promise.all(
@@ -39,14 +39,14 @@ void test('createAgyIsolation writes prompt, config, env, and requested skills',
   const sharedOauthTokenPath =
     '/home/ubuntu/.gemini/antigravity-cli/antigravity-oauth-token';
   const symlinkCalls: Array<{ target: string; path: string }> = [];
-  fs.lstat = (async (targetPath: PathLike) => {
+  fs.stat = (async (targetPath: PathLike) => {
     if (String(targetPath) === sharedOauthTokenPath) {
       return {
         isSymbolicLink: () => false,
-      } as Awaited<ReturnType<typeof realLstat>>;
+      } as Awaited<ReturnType<typeof realStat>>;
     }
-    return realLstat(targetPath);
-  }) as typeof fs.lstat;
+    return realStat(targetPath);
+  }) as typeof fs.stat;
   fs.symlink = (async (target: PathLike, pathArg: PathLike) => {
     symlinkCalls.push({
       target: String(target),
@@ -130,7 +130,7 @@ void test('createAgyIsolation does not require a shared oauth token', async () =
   process.env.HOME = path.join(tempRoot, 'home');
   const sharedOauthTokenPath =
     '/home/ubuntu/.gemini/antigravity-cli/antigravity-oauth-token';
-  fs.lstat = (async (targetPath: PathLike) => {
+  fs.stat = (async (targetPath: PathLike) => {
     if (String(targetPath) === sharedOauthTokenPath) {
       const err = new Error(
         'ENOENT: no such file or directory',
@@ -138,8 +138,8 @@ void test('createAgyIsolation does not require a shared oauth token', async () =
       err.code = 'ENOENT';
       throw err;
     }
-    return realLstat(targetPath);
-  }) as typeof fs.lstat;
+    return realStat(targetPath);
+  }) as typeof fs.stat;
 
   const result = await createAgyIsolation({
     toolName: 'no-token',
