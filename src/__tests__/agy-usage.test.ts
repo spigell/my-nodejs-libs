@@ -716,6 +716,24 @@ void test('getAgyUsage times out instead of blocking the caller', async () => {
   );
 });
 
+void test('getAgyUsage rejects an already-aborted request without spawning', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  let spawnCalls = 0;
+
+  await assert.rejects(
+    getAgyUsage({
+      signal: controller.signal,
+      spawn: () => {
+        spawnCalls++;
+        throw new Error('CLI was spawned');
+      },
+    }),
+    /Agy usage command was aborted/,
+  );
+  assert.equal(spawnCalls, 0);
+});
+
 void test('parseAgyUsage tracks only the families a group lists (December 2026 catalogue)', () => {
   // agy 1.5.19 after the Gemini 4 switch: the group names still say "GPT", but
   // no GPT model is listed, and Argon has no dedicated quota any more.
