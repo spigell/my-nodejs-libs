@@ -11,7 +11,7 @@ export async function linkSharedStateFile(
   targetPath: string,
 ): Promise<NodeJS.ErrnoException | undefined> {
   try {
-    await fs.lstat(sourcePath);
+    await fs.stat(sourcePath);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return error as NodeJS.ErrnoException;

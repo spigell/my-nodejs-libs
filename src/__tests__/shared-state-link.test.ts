@@ -57,3 +57,14 @@ void test('linkSharedStateFile reports a missing source and keeps the target', a
   assert.equal(missing?.code, 'ENOENT');
   assert.equal(await fs.readFile(targetPath, 'utf8'), 'keep\n');
 });
+
+void test('linkSharedStateFile reports a dangling source symlink and keeps the target', async () => {
+  const { sourcePath, targetPath } = await setup();
+  await fs.rm(sourcePath);
+  await fs.symlink(`${sourcePath}.missing`, sourcePath);
+  await fs.writeFile(targetPath, 'keep\n', 'utf8');
+
+  const missing = await linkSharedStateFile(sourcePath, targetPath);
+  assert.equal(missing?.code, 'ENOENT');
+  assert.equal(await fs.readFile(targetPath, 'utf8'), 'keep\n');
+});
