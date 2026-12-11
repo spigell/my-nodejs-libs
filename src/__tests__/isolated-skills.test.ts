@@ -2,11 +2,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import {
   resolveSkillSources,
   syncIsolatedSkills,
 } from '../agents/isolated-skills.js';
+
+async function createTempRoot(t: TestContext): Promise<string> {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'isolated-skills-'));
+  t.after(() => fs.rm(tempRoot, { recursive: true, force: true }));
+  return tempRoot;
+}
 
 async function createSkillDir(
   rootDir: string,
@@ -18,8 +24,8 @@ async function createSkillDir(
   await fs.writeFile(path.join(dirPath, fileName), `# ${skillName}\n`, 'utf8');
 }
 
-void test('syncIsolatedSkills merges configured source directories into one destination', async () => {
-  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'isolated-skills-'));
+void test('syncIsolatedSkills merges configured source directories into one destination', async (t) => {
+  const tempRoot = await createTempRoot(t);
   const sourceA = path.join(tempRoot, 'common-skills');
   const sourceB = path.join(tempRoot, 'k8s-skills');
   const destination = path.join(tempRoot, 'dest', 'skills');
@@ -40,8 +46,8 @@ void test('syncIsolatedSkills merges configured source directories into one dest
   );
 });
 
-void test('syncIsolatedSkills removes stale destination contents before copy', async () => {
-  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'isolated-skills-'));
+void test('syncIsolatedSkills removes stale destination contents before copy', async (t) => {
+  const tempRoot = await createTempRoot(t);
   const source = path.join(tempRoot, 'common-skills');
   const destination = path.join(tempRoot, 'dest', 'skills');
 
@@ -59,8 +65,8 @@ void test('syncIsolatedSkills removes stale destination contents before copy', a
   );
 });
 
-void test('syncIsolatedSkills fails on source collisions', async () => {
-  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'isolated-skills-'));
+void test('syncIsolatedSkills fails on source collisions', async (t) => {
+  const tempRoot = await createTempRoot(t);
   const sourceA = path.join(tempRoot, 'common-skills');
   const sourceB = path.join(tempRoot, 'k8s-skills');
   const destination = path.join(tempRoot, 'dest', 'skills');
@@ -77,8 +83,8 @@ void test('syncIsolatedSkills fails on source collisions', async () => {
   );
 });
 
-void test('syncIsolatedSkills fails when a configured source directory is missing', async () => {
-  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'isolated-skills-'));
+void test('syncIsolatedSkills fails when a configured source directory is missing', async (t) => {
+  const tempRoot = await createTempRoot(t);
   const source = path.join(tempRoot, 'common-skills');
   const destination = path.join(tempRoot, 'dest', 'skills');
 
@@ -97,8 +103,8 @@ async function createInstalledSkill(destination: string): Promise<string> {
   return path.join(destination, 'installed-skill', 'SKILL.md');
 }
 
-void test('syncIsolatedSkills preserves destination when a later source is missing', async () => {
-  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'isolated-skills-'));
+void test('syncIsolatedSkills preserves destination when a later source is missing', async (t) => {
+  const tempRoot = await createTempRoot(t);
   const sourceA = path.join(tempRoot, 'common-skills');
   const sourceB = path.join(tempRoot, 'k8s-skills');
   const destination = path.join(tempRoot, 'dest', 'skills');
@@ -119,8 +125,8 @@ void test('syncIsolatedSkills preserves destination when a later source is missi
   await assert.rejects(fs.access(path.join(destination, 'valid-skill')));
 });
 
-void test('syncIsolatedSkills preserves destination on source collisions', async () => {
-  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'isolated-skills-'));
+void test('syncIsolatedSkills preserves destination on source collisions', async (t) => {
+  const tempRoot = await createTempRoot(t);
   const sourceA = path.join(tempRoot, 'common-skills');
   const sourceB = path.join(tempRoot, 'k8s-skills');
   const destination = path.join(tempRoot, 'dest', 'skills');
