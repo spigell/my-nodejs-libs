@@ -152,6 +152,11 @@ function runAgyUsageCommand(options: GetAgyUsageOptions): Promise<string> {
   const timeoutMs = options.timeoutMs ?? AGY_USAGE_DEFAULT_TIMEOUT_MS;
 
   return new Promise<string>((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(new Error('Agy usage command was aborted'));
+      return;
+    }
+
     const spawnOptions: SpawnOptions = {
       stdio: ['ignore', 'pipe', 'pipe'],
       ...(options.cwd ? { cwd: options.cwd } : {}),
