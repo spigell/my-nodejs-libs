@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   KEEPALIVE_LAST_TEXT,
@@ -195,4 +197,68 @@ void test('parseZmxList leaves startDir empty without cwd or start_dir', () => {
   assert.ok(session);
   assert.equal(session.startDir, '');
   assert.equal(sessionFileMatches(sessionFile, session), false);
+});
+
+// Runs the bin with HOME in a fresh temporary directory, so the settings file
+// never comes from the real Claude home.
+function runKeeperBin(args: string[]) {
+  const bin = fileURLToPath(
+    new URL('../bin/claude-cache-keeper.js', import.meta.url),
+  );
+  const home = mkdtempSync(join(tmpdir(), 'cache-keeper-cli-'));
+  try {
+    return spawnSync(process.execPath, [bin, ...args], {
+      env: { ...process.env, HOME: home },
+      encoding: 'utf8',
+      timeout: 10_000,
+    });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+for (const flag of ['--help', '-h']) {
+  void test(`claude-cache-keeper bin prints usage on stdout for ${flag}`, () => {
+    const result = runKeeperBin([flag]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.stdout.startsWith('Usage: claude-cache-keeper'));
+    assert.equal(result.stderr, '');
+  });
+}
+
+void test('claude-cache-keeper bin rejects an unknown command', () => {
+  const result = runKeeperBin(['bogus']);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(
+    result.stderr,
+    /^Unknown command: bogus\n\nUsage: claude-cache-keeper/,
+  );
+});
+
+void test('claude-cache-keeper bin prints usage on stderr without a command', () => {
+  const result = runKeeperBin([]);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /^Usage: claude-cache-keeper/);
+});
+
+void test('claude-cache-keeper bin rejects an extra positional', () => {
+  const result = runKeeperBin(['bogus', 'extra']);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(
+    result.stderr,
+    /^Unexpected arguments: extra\n\nUsage: claude-cache-keeper/,
+  );
+});
+
+void test('claude-cache-keeper bin rejects --interval 0', () => {
+  const result = runKeeperBin(['--interval', '0']);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(
+    result.stderr,
+    /^--interval must be a number >= 1\n\nUsage: claude-cache-keeper/,
+  );
 });
