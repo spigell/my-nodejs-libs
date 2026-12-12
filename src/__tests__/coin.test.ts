@@ -38,7 +38,9 @@ void test('Coin round-trips a six-decimal amount', () => {
 
 void test('Coin.toRawAmount rounds to the nearest raw unit', () => {
   const coin = new Coin('micro', 'MICRO', 6);
+  const cent = new Coin('cent', 'CENT', 2);
 
   assert.equal(coin.toRawAmount(1.2345674), 1234567);
   assert.equal(coin.toRawAmount(1.2345676), 1234568);
+  assert.equal(cent.toRawAmount(1.005), 101);
 });
