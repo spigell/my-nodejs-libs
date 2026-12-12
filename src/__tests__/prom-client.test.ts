@@ -6,6 +6,7 @@ import {
   InvalidMetricDefinitionError,
   InvalidMetricLabelsError,
   InvalidMetricValueError,
+  MetricCollectionError,
   MetricRegistry,
   MetricSeriesLimitError,
   MetricsShutdownError,
@@ -462,4 +463,31 @@ void test('MetricRegistry rejects unknown legacy metric types without storing th
   );
   assert.throws(() => metrics.getMetricBykey('jobs'), /No metric/);
   await prom.shutdown();
+});
+
+void test('PromClient.collect reports exporter failures and counts them', async () => {
+  const client = new PromClient();
+  const exporter = client.getExporter();
+  const original = exporter.getMetricsRequestHandler.bind(exporter);
+  exporter.getMetricsRequestHandler = (_request, response) => {
+    response.end('# failed to export metrics: boom');
+  };
+
+  try {
+    await assert.rejects(client.collect(), (error: unknown) => {
+      assert.ok(error instanceof MetricCollectionError);
+      assert.equal(error.code, 'METRIC_COLLECTION_FAILED');
+      assert.ok(error.cause instanceof Error);
+      assert.match(error.cause.message, /# failed to export metrics: boom/);
+      return true;
+    });
+  } finally {
+    exporter.getMetricsRequestHandler = original;
+  }
+
+  assert.match(
+    (await client.collect()).body,
+    /prom_client_collection_errors_total\{reason="collection_failed"\} 1/,
+  );
+  await client.shutdown();
 });
