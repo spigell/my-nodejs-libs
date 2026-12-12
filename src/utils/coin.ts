@@ -39,6 +39,15 @@ export class Coin {
    * @returns The integer representation of the decimal amount.
    */
   toRawAmount(decimalAmount: number): number {
-    return Math.round(decimalAmount * Math.pow(10, this.decimals));
+    if (
+      !Number.isFinite(decimalAmount) ||
+      decimalAmount === 0 ||
+      !Number.isSafeInteger(this.decimals)
+    ) {
+      return Math.round(decimalAmount * Math.pow(10, this.decimals));
+    }
+
+    const [coefficient, exponent = '0'] = decimalAmount.toString().split('e');
+    return Math.round(Number(`${coefficient}e${Number(exponent) + this.decimals}`));
   }
 }
