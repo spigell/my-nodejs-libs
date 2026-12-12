@@ -164,7 +164,12 @@ void test('retry exhaustion logs permanent failure and releases a slot', async (
   assert.deepEqual(failures, [
     {
       message: 'Task permanently failed',
-      meta: { id: 'bad', error: 'Maximum retries reached (2).' },
+      meta: {
+        id: 'bad',
+        error: 'Maximum retries reached (2).',
+        cause: 'boom',
+        attempts: 2,
+      },
     },
   ]);
 });
@@ -202,7 +207,12 @@ void test('retries: 1 dispatches once and fails without retry', async (t) => {
   assert.deepEqual(failures, [
     {
       message: 'Task permanently failed',
-      meta: { id: 'bad', error: 'Maximum retries reached (1).' },
+      meta: {
+        id: 'bad',
+        error: 'Maximum retries reached (1).',
+        cause: 'boom',
+        attempts: 1,
+      },
     },
   ]);
 });

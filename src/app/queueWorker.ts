@@ -1,7 +1,7 @@
 import type { MetricRegistry } from '../prometheus-client/metricRegistry.js';
 import { Logging } from '../logger/logger.js';
 import { PeriodicWorker } from './periodicWorker.js';
-import { simple } from '../utils/retry.js';
+import { RetryError, simple } from '../utils/retry.js';
 import { toError } from '../utils/errors.js';
 
 type QueueTaskPayloadMap = Record<string, unknown>;
@@ -87,6 +87,9 @@ export abstract class QueueWorker<
             this.logger.error('Task permanently failed', {
               id: task.id,
               error: err.message,
+              ...(err instanceof RetryError
+                ? { cause: err.lastError.message, attempts: err.attempts }
+                : {}),
             });
           })
           .finally(() => {
