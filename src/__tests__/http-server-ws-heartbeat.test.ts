@@ -2,12 +2,11 @@ import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { Server as HttpServer } from 'node:http';
 import WebSocket from 'ws';
 
 import { Logging } from '../logger/logger.js';
 import { Server } from '../http/server.js';
-import { getFreePort } from './helpers/free-port.js';
+import { startOnFreePort } from './helpers/free-port.js';
 
 const HEARTBEAT_MS = 3000;
 
@@ -38,13 +37,7 @@ void test('Server heartbeat terminates clients that stop answering pings and kee
   });
   try {
     server.addWsHandler('prices', () => {});
-    const port = await getFreePort();
-    server.start(port);
-    const httpServer = (server as unknown as { httpServer: HttpServer })
-      .httpServer;
-    if (!httpServer.listening) {
-      await once(httpServer, 'listening');
-    }
+    const port = await startOnFreePort(server);
 
     const url = `ws://127.0.0.1:${port}/streams?kind=prices`;
     const responsive = await connect(url);

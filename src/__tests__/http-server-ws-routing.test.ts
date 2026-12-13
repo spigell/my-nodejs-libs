@@ -4,14 +4,13 @@ import { once } from 'node:events';
 import {
   type ClientRequest,
   type IncomingMessage,
-  type Server as HttpServer,
 } from 'node:http';
 import { connect } from 'node:net';
 import WebSocket from 'ws';
 
 import { Logging } from '../logger/logger.js';
 import { Server, X_APP_ID_HEADER } from '../http/server.js';
-import { getFreePort } from './helpers/free-port.js';
+import { startOnFreePort } from './helpers/free-port.js';
 
 const startServer = async () => {
   const server = new Server({
@@ -24,13 +23,7 @@ const startServer = async () => {
     ws.send('hello');
   });
 
-  const port = await getFreePort();
-  server.start(port);
-  const httpServer = (server as unknown as { httpServer: HttpServer })
-    .httpServer;
-  if (!httpServer.listening) {
-    await once(httpServer, 'listening');
-  }
+  const port = await startOnFreePort(server);
 
   return { server, connections, baseUrl: `ws://127.0.0.1:${port}` };
 };
