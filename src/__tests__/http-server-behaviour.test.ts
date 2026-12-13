@@ -1,12 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import type { Server as HttpServer } from 'node:http';
 import WebSocket from 'ws';
 
 import { Logging } from '../logger/logger.js';
 import { Server } from '../http/server.js';
-import { getFreePort } from './helpers/free-port.js';
+import { startOnFreePort } from './helpers/free-port.js';
 
 const newServer = (ready = true) =>
   new Server({
@@ -15,21 +14,10 @@ const newServer = (ready = true) =>
       Promise.resolve({ ready, error: ready ? '' : 'not ready yet' }),
   });
 
-const startServer = async (server: Server) => {
-  const port = await getFreePort();
-  server.start(port);
-  const httpServer = (server as unknown as { httpServer: HttpServer })
-    .httpServer;
-  if (!httpServer.listening) {
-    await once(httpServer, 'listening');
-  }
-  return port;
-};
-
 void test('Server /healthz returns 200 with the status when the app is ready', async () => {
   const server = newServer(true);
   try {
-    const port = await startServer(server);
+    const port = await startOnFreePort(server);
     const res = await fetch(`http://127.0.0.1:${port}/healthz`);
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { ready: true, error: '' });
@@ -41,7 +29,7 @@ void test('Server /healthz returns 200 with the status when the app is ready', a
 void test('Server /healthz returns 500 with the status when the app is not ready', async () => {
   const server = newServer(false);
   try {
-    const port = await startServer(server);
+    const port = await startOnFreePort(server);
     const res = await fetch(`http://127.0.0.1:${port}/healthz`);
     assert.equal(res.status, 500);
     assert.deepEqual(await res.json(), {
@@ -64,7 +52,7 @@ void test('Server addRoute refuses to overwrite internal routes', async () => {
     }
     // Non-internal paths are still accepted.
     server.addRoute('post', '/custom', (_req, res) => res.end());
-    await startServer(server);
+    await startOnFreePort(server);
   } finally {
     await server.stop();
   }
@@ -77,7 +65,7 @@ void test('Server addWsHandler throws on a duplicate kind', async () => {
     assert.throws(() => server.addWsHandler('prices', () => {}), {
       message: "WebSocket kind 'prices' is already registered.",
     });
-    await startServer(server);
+    await startOnFreePort(server);
   } finally {
     await server.stop();
   }
@@ -86,7 +74,7 @@ void test('Server addWsHandler throws on a duplicate kind', async () => {
 void test('Server broadcast throws for an unknown kind', async () => {
   const server = newServer();
   try {
-    await startServer(server);
+    await startOnFreePort(server);
     assert.throws(() => server.broadcast({ kind: 'missing', data: 1 }), {
       message: "No WebSocket server found for kind 'missing'",
     });
@@ -111,7 +99,7 @@ void test('Server broadcast sends JSON only to open clients of the given kind', 
         if (++tradesConnected === 1) resolve();
       });
     });
-    const port = await startServer(server);
+    const port = await startOnFreePort(server);
     const url = (kind: string) => `ws://127.0.0.1:${port}/streams?kind=${kind}`;
 
     const received = new Map<WebSocket, string[]>();
@@ -156,7 +144,7 @@ void test('Server broadcast continues after a client send throws', async () => {
         };
       }
     });
-    const port = await startServer(server);
+    const port = await startOnFreePort(server);
     const url = `ws://127.0.0.1:${port}/streams?kind=prices`;
     const broken = new WebSocket(url);
     const healthy = new WebSocket(url);

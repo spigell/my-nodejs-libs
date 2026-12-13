@@ -1,12 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
-import type { Server as HttpServer } from 'node:http';
 
 import { Logging } from '../logger/logger.js';
 import { X_REQUEST_ID_HEADER } from '../logger/middleware.js';
 import { Server } from '../http/server.js';
-import { getFreePort } from './helpers/free-port.js';
+import { startOnFreePort } from './helpers/free-port.js';
 
 const startServer = async () => {
   const logging = new Logging('error');
@@ -27,13 +25,7 @@ const startServer = async () => {
     res.status(204).end();
   });
 
-  const port = await getFreePort();
-  server.start(port);
-  const httpServer = (server as unknown as { httpServer: HttpServer })
-    .httpServer;
-  if (!httpServer.listening) {
-    await once(httpServer, 'listening');
-  }
+  const port = await startOnFreePort(server);
 
   return {
     server,
