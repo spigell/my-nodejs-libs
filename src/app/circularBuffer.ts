@@ -25,6 +25,10 @@ export class CircularBuffer<T> {
 
   /** Get up to the last `n` items (defaults to full buffer) */
   getLast(n: number = this.maxSize): T[] {
+    if (!Number.isInteger(n)) {
+      throw new Error('CircularBuffer getLast count must be a finite integer.');
+    }
+
     const itemsToRead = Math.min(Math.max(n, 0), this.length);
     const offset = this.length - itemsToRead;
     const result: T[] = [];
