@@ -247,7 +247,12 @@ export class Server {
 
     return new Promise((resolve, reject) => {
       this.httpServer.close((error) => {
-        if (error) {
+        // A server that never started listening (or was already stopped) has
+        // nothing left to close; the WebSocket cleanup above is all that's needed.
+        if (
+          error &&
+          (error as NodeJS.ErrnoException).code !== 'ERR_SERVER_NOT_RUNNING'
+        ) {
           reject(error);
           return;
         }
