@@ -420,12 +420,17 @@ function textOf(content: unknown): string | undefined {
 }
 
 export function applyEntry(state: TranscriptState, line: string): void {
-  let entry: TranscriptEntry;
+  let parsed: unknown;
   try {
-    entry = JSON.parse(line) as TranscriptEntry;
+    parsed = JSON.parse(line);
   } catch {
     return;
   }
+  // A valid JSON line need not be an entry object (e.g. `null`); skip it.
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return;
+  }
+  const entry = parsed as TranscriptEntry;
   if (entry.type === 'user' && entry.timestamp) {
     state.trigger = epoch(entry.timestamp);
     const text = textOf(entry.message?.content);

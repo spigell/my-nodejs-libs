@@ -109,6 +109,25 @@ void test('TranscriptReader tracks the cache, the last real prompt and the last 
   }
 });
 
+void test('TranscriptReader skips a null entry and keeps reading', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cache-keeper-'));
+  const path = join(dir, 'session.jsonl');
+  try {
+    writeFileSync(
+      path,
+      'null\n' +
+        user('2026-10-08T00:00:00Z', 'fix the build') +
+        assistant('2026-10-08T00:00:30Z'),
+    );
+    const state = new TranscriptReader().read(path);
+    assert.equal(state.lastPrompt, Date.parse('2026-10-08T00:00:00Z') / 1000);
+    assert.equal(state.context, 201_002);
+    assert.equal(state.ttl, 3600);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 const CREATED = 1_780_000_000;
 const sessionFile = {
   cwd: '/workspace/app',
