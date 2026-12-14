@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import type { Server as HttpServer } from 'node:http';
 import WebSocket from 'ws';
 
 import { Logging } from '../logger/logger.js';
@@ -162,4 +163,40 @@ void test('Server broadcast continues after a client send throws', async () => {
     for (const ws of clients) ws.terminate();
     await server.stop();
   }
+});
+
+void test('Server stop resolves and cleans up when the server was never started', async () => {
+  const server = newServer();
+  server.addWsHandler('prices', () => {});
+  const internals = server as unknown as {
+    httpServer: HttpServer;
+    wsServers: Map<string, unknown>;
+    wsHeartbeatIntervals: Map<string, NodeJS.Timeout>;
+  };
+  assert.equal(internals.httpServer.listening, false);
+  assert.equal(internals.wsServers.size, 1);
+  assert.equal(internals.wsHeartbeatIntervals.size, 1);
+
+  await server.stop();
+
+  assert.equal(internals.wsServers.size, 0);
+  assert.equal(internals.wsHeartbeatIntervals.size, 0);
+});
+
+void test('Server stop resolves when called twice after startup', async () => {
+  const server = newServer();
+  await startOnFreePort(server);
+  await server.stop();
+  await server.stop();
+});
+
+void test('Server stop still rejects on other close failures', async () => {
+  const server = newServer();
+  const { httpServer } = server as unknown as { httpServer: HttpServer };
+  const failure = Object.assign(new Error('close failed'), { code: 'EOTHER' });
+  httpServer.close = (callback?: (error?: Error) => void) => {
+    callback?.(failure);
+    return httpServer;
+  };
+  await assert.rejects(server.stop(), failure);
 });
