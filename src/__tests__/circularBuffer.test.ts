@@ -39,3 +39,20 @@ void test('CircularBuffer requires a positive finite integer capacity', () => {
 
   assert.equal(new CircularBuffer<number>(1).size(), 0);
 });
+
+void test('CircularBuffer getLast rejects non-integer counts', () => {
+  const buffer = new CircularBuffer<number>(3);
+
+  buffer.add(1);
+  buffer.add(2);
+  buffer.add(3);
+
+  for (const count of [1.5, 0.5, -0.5, NaN, Infinity, -Infinity]) {
+    assert.throws(() => buffer.getLast(count), /finite integer/i);
+  }
+
+  assert.deepEqual(buffer.getLast(), [1, 2, 3]);
+  assert.deepEqual(buffer.getLast(0), []);
+  assert.deepEqual(buffer.getLast(5), [1, 2, 3]);
+  assert.deepEqual(buffer.getLast(-1), []);
+});
