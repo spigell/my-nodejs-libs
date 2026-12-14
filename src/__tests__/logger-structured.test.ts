@@ -14,9 +14,8 @@ type LogLine = {
 
 // Replaces the console transport with an in-memory stream so tests can parse
 // the exact JSON line produced by the Logging printf formatter.
-const captureLogging = (level: string = 'debug') => {
+const captureLogging = (level: string = 'debug', logging = new Logging(level)) => {
   const lines: string[] = [];
-  const logging = new Logging(level);
   const stream = new Writable({
     write(chunk: Buffer | string, _encoding, callback) {
       lines.push(chunk.toString());
@@ -174,6 +173,36 @@ void test('structured logs merge labels into data and redact sensitive labels', 
   assert.deepEqual(record.data, {
     service: 'billing',
     credentials: '[REDACTED]',
+  });
+});
+
+void test('cloned loggers keep sanitized labels with independent changes', () => {
+  const { logging, records: originalRecords } = captureLogging();
+  logging.setLabel('service', 'billing');
+  logging.setLabel('context', { region: 'eu', token: 'secret' });
+
+  const clone = logging.clone();
+  const { records: cloneRecords } = captureLogging('debug', clone);
+  clone.info('before changes');
+
+  logging.setLabel('service', 'payments');
+  (logging.getLabelValue('context') as { region: string }).region = 'us';
+  clone.setLabel('worker', 'queue');
+  logging.info('original');
+  clone.info('after changes');
+
+  assert.deepEqual(cloneRecords()[0]?.data, {
+    service: 'billing',
+    context: { region: 'eu', token: '[REDACTED]' },
+  });
+  assert.deepEqual(originalRecords()[0]?.data, {
+    service: 'payments',
+    context: { region: 'us', token: '[REDACTED]' },
+  });
+  assert.deepEqual(cloneRecords()[1]?.data, {
+    service: 'billing',
+    context: { region: 'eu', token: '[REDACTED]' },
+    worker: 'queue',
   });
 });
 

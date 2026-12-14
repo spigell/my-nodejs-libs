@@ -140,7 +140,9 @@ export class Logging {
   }
 
   clone(): Logging {
-    return new Logging(this.getLogger().level);
+    const clone = new Logging(this.getLogger().level);
+    clone.labels = structuredClone(this.labels);
+    return clone;
   }
 
   generateLogId(): string {
