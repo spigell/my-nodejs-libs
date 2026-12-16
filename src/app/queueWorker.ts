@@ -10,7 +10,10 @@ export type QueueTask<T = unknown> = {
   id: string;
   kind: string;
   payload: T;
-  /** Total number of attempts when greater than 0; 0 or omitted means one attempt without retry. */
+  /**
+   * Total number of attempts when greater than 0; 0 or omitted means one attempt without retry.
+   * Must be a non-negative integer; enqueueTask throws a RangeError otherwise.
+   */
   retries?: number;
 };
 
@@ -105,6 +108,14 @@ export abstract class QueueWorker<
   public enqueueTask<K extends keyof Types>(
     task: QueueTask<Types[K]> & { kind: K },
   ) {
+    if (
+      task.retries !== undefined &&
+      (!Number.isInteger(task.retries) || task.retries < 0)
+    ) {
+      throw new RangeError(
+        `QueueTask retries must be a non-negative integer, got ${String(task.retries)}`,
+      );
+    }
     this.taskQueue.push(task);
     this.drain();
   }
