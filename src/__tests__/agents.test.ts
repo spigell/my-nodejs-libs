@@ -609,6 +609,70 @@ void test('claudeAdapter normalizes terminal authentication errors', () => {
   });
 });
 
+void test('claudeAdapter rejects a missing terminal result', () => {
+  const state: EngineState = {
+    finalResult: null,
+    lastAssistantText: 'Done.',
+    rawStdout: '',
+    rawStderr: '',
+  };
+
+  assert.throws(
+    () => claudeAdapter.finalize(state),
+    /Claude parser error: missing terminal result event/,
+  );
+});
+
+void test('claudeAdapter rejects success without assistant text', () => {
+  const state: EngineState = {
+    finalResult: { type: 'result', subtype: 'success', result: '' },
+    lastAssistantText: '',
+    rawStdout: '',
+    rawStderr: '',
+  };
+
+  assert.throws(
+    () => claudeAdapter.finalize(state),
+    /Claude parser error: success result without assistant text/,
+  );
+});
+
+void test('claudeAdapter falls back to the last assistant text on an empty result', () => {
+  const state: EngineState = {
+    finalResult: { type: 'result', subtype: 'success', result: '' },
+    lastAssistantText: 'Streamed answer.',
+    rawStdout: '',
+    rawStderr: '',
+  };
+
+  assert.deepEqual(claudeAdapter.finalize(state), {
+    ok: true,
+    text: 'Streamed answer.',
+    usage: null,
+    permissionDenials: [],
+  });
+});
+
+void test('claudeAdapter reports a generic error when the failure has no message', () => {
+  const state: EngineState = {
+    finalResult: {
+      type: 'result',
+      subtype: 'error',
+      is_error: true,
+      error: '  ',
+      result: '',
+    },
+    lastAssistantText: '',
+    rawStdout: '',
+    rawStderr: '',
+  };
+
+  assert.deepEqual(claudeAdapter.finalize(state), {
+    ok: false,
+    error: 'Claude command failed',
+  });
+});
+
 void test('agyAdapter builds print args with timeout and conversation id', () => {
   assert.deepEqual(
     agyAdapter.buildCliArgs({
