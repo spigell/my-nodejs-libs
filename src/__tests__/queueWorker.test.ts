@@ -254,3 +254,48 @@ void test('task with an unregistered kind fails with a clear error and releases 
     },
   ]);
 });
+
+for (const retries of [1.5, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+  void test(`enqueue rejects retries ${String(retries)} without queueing or dispatching`, async () => {
+    const started: string[] = [];
+    const worker = new TestQueueWorker((payload) => {
+      started.push(payload);
+      return Promise.resolve();
+    });
+
+    assert.throws(
+      () =>
+        worker.enqueueTask({
+          id: 'invalid',
+          kind: 'work',
+          payload: 'invalid',
+          retries,
+        }),
+      RangeError,
+    );
+    await worker.runOnce();
+    await nextTurn();
+    assert.deepEqual(started, []);
+  });
+}
+
+for (const retries of [0, undefined]) {
+  void test(`enqueue with retries ${String(retries)} dispatches once`, async () => {
+    let attempts = 0;
+    const worker = new TestQueueWorker(() => {
+      attempts++;
+      return Promise.reject(new Error('boom'));
+    });
+
+    worker.enqueueTask({
+      id: 'once',
+      kind: 'work',
+      payload: 'once',
+      ...(retries === undefined ? {} : { retries }),
+    });
+    await nextTurn();
+    await worker.runOnce();
+    await nextTurn();
+    assert.equal(attempts, 1);
+  });
+}
