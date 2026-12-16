@@ -947,6 +947,9 @@ for (const [name, value] of [
   ['USAGE_CACHE_TTL_MS', '-1'],
   ['USAGE_POLL_INTERVAL_MS', '1.5'],
   ['USAGE_POLL_INTERVAL_MS', '-1'],
+  ['USAGE_POLL_INTERVAL_MS', '08'],
+  ['USAGE_POLL_INTERVAL_MS', 'abc'],
+  ['PORT', '08'],
 ] as const) {
   void test(`agent-usage-proxy bin rejects ${name}=${value}`, () => {
     const bin = fileURLToPath(
