@@ -5,6 +5,7 @@ import type {
   EngineState,
   TokenUsage,
 } from './protocol.js';
+import { asNumber, asRecord } from './json-guards.js';
 
 /**
  * Agy tags every NDJSON line with `event` and nests that event's payload under
@@ -28,14 +29,6 @@ type AgyResult = {
   num_turns?: number;
   usage?: Record<string, unknown>;
 };
-
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-
-const asNumber = (value: unknown): number | undefined =>
-  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
 /**
  * Maps agy's usage block onto `TokenUsage`.

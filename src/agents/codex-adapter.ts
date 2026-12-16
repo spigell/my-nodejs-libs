@@ -5,6 +5,7 @@ import type {
   EngineState,
   TokenUsage,
 } from './protocol.js';
+import { asNumber, asRecord } from './json-guards.js';
 
 /**
  * Codex tags each NDJSON line with a top-level `type` and keeps its payload
@@ -13,14 +14,6 @@ import type {
  *
  * Shapes here were read off codex-cli 0.155.1 output, not its documentation.
  */
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-
-const asNumber = (value: unknown): number | undefined =>
-  typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-
 /**
  * Maps codex's usage block onto `TokenUsage`.
  *
