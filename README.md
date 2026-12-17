@@ -407,7 +407,7 @@ Release steps:
 2. Create and push a tag.
 3. GitHub Actions publishes the package to `registry.npmjs.org`.
 
-The release workflow is defined in [.github/workflows/tags-package-release.yaml](/project/my-shared-infra/my-nodejs-libs/.github/workflows/tags-package-release.yaml).
+The release workflow is defined in [.github/workflows/tags-package-release.yaml](.github/workflows/tags-package-release.yaml).
 
 Consumers do not depend on that npm publish, which has failed since v0.3.0.
 Images build from the git tag instead: `reforge/runner` takes it as a named
