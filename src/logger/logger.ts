@@ -166,19 +166,30 @@ export class Logging {
     return this.labels[key];
   }
 
+  // Labels are merged once, in the printf formatter, so direct getLogger()
+  // calls get them too. Meta is still sanitized here so Error and other
+  // non-plain values are converted before winston sees them.
+  private log(
+    level: 'debug' | 'info' | 'warn' | 'error',
+    message: string,
+    meta: Record<string, unknown>,
+  ): void {
+    this.logger[level](message, sanitizeMeta(meta));
+  }
+
   debug(message: string, meta: Record<string, unknown> = {}): void {
-    this.logger.debug(message, sanitizeMeta({ ...meta, ...this.labels }));
+    this.log('debug', message, meta);
   }
 
   info(message: string, meta: Record<string, unknown> = {}): void {
-    this.logger.info(message, sanitizeMeta({ ...meta, ...this.labels }));
+    this.log('info', message, meta);
   }
 
   warn(message: string, meta: Record<string, unknown> = {}): void {
-    this.logger.warn(message, sanitizeMeta({ ...meta, ...this.labels }));
+    this.log('warn', message, meta);
   }
 
   error(message: string, meta: Record<string, unknown> = {}): void {
-    this.logger.error(message, sanitizeMeta({ ...meta, ...this.labels }));
+    this.log('error', message, meta);
   }
 }
