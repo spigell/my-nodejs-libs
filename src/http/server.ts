@@ -15,7 +15,7 @@ export const HTTP_STREAM_ROUTE = '/streams';
 const InternalRoutes = {
   Metrics: '/metrics',
   Healthz: '/healthz',
-  Streams: '/streams',
+  Streams: HTTP_STREAM_ROUTE,
 } as const;
 
 const metrics: Record<string, MetricDefinition> = {
