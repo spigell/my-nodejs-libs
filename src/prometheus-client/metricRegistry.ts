@@ -112,6 +112,7 @@ export class MetricRegistry {
 
   /** @deprecated Use counter(), gauge(), or histogram() instead. */
   getMetricBykey(key: string): MetricDefinition {
+    if (!Object.hasOwn(this.metrics, key)) throw new Error('No metric found');
     const metric = this.metrics[key];
     if (!metric) throw new Error('No metric found');
     return { ...metric, name: `${this.subsystem}_${metric.name}` };

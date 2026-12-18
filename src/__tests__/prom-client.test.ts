@@ -444,6 +444,22 @@ void test('MetricRegistry leaves legacy keys unchanged when registration fails',
   await prom.shutdown();
 });
 
+void test('MetricRegistry only looks up registered legacy keys', async () => {
+  const prom = new PromClient();
+  const metrics = new MetricRegistry('legacy', prom);
+  const metric = { name: 'jobs', type: 'counter', help: 'Jobs' };
+
+  assert.throws(() => metrics.getMetricBykey('toString'), /No metric found/);
+  assert.throws(() => metrics.getMetricByKey('toString'), /No metric found/);
+
+  metrics.registerMetric('toString', metric, {});
+  assert.deepEqual(metrics.getMetricByKey('toString'), {
+    ...metric,
+    name: 'legacy_jobs',
+  });
+  await prom.shutdown();
+});
+
 void test('MetricRegistry rejects unknown legacy metric types without storing the key', async () => {
   const prom = new PromClient();
   const metrics = new MetricRegistry('legacy', prom);
