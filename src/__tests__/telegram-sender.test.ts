@@ -43,3 +43,23 @@ void test('TelegramSender sends Markdown without link previews through the v2 AP
     '{"is_disabled":true}',
   );
 });
+
+void test('TelegramSender.send rejects when the Telegram API returns an error', async (t) => {
+  t.mock.method(globalThis, 'fetch', () =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({
+          ok: false,
+          error_code: 400,
+          description: 'Bad Request: chat not found',
+        }),
+        { status: 400 },
+      ),
+    ),
+  );
+
+  await assert.rejects(
+    new TelegramSender('test-token', '12345').send('*hello*'),
+    /Bad Request: chat not found/,
+  );
+});
