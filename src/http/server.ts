@@ -151,13 +151,18 @@ export class Server {
         app: appId,
       });
 
-      ConnectionHandler(ws, req);
-
       ws.on('close', () => {
         this.logger.info('client disconnected', {
           app: managedSocket.appId,
         });
       });
+
+      try {
+        ConnectionHandler(ws, req);
+      } catch {
+        this.logger.error('websocket connection handler failed');
+        ws.terminate();
+      }
     });
 
     const heartbeatInterval = setInterval(() => {
