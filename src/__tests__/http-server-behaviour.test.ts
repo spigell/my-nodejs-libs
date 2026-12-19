@@ -90,13 +90,19 @@ void test('Server broadcast sends JSON only to open clients of the given kind', 
   try {
     let pricesConnected = 0;
     let tradesConnected = 0;
+    let tradesSendCalls = 0;
     const pricesReady = new Promise<void>((resolve) => {
       server.addWsHandler('prices', () => {
         if (++pricesConnected === 2) resolve();
       });
     });
     const tradesReady = new Promise<void>((resolve) => {
-      server.addWsHandler('trades', () => {
+      server.addWsHandler('trades', (ws) => {
+        const send = ws.send.bind(ws);
+        ws.send = (data) => {
+          tradesSendCalls++;
+          send(data);
+        };
         if (++tradesConnected === 1) resolve();
       });
     });
@@ -118,10 +124,8 @@ void test('Server broadcast sends JSON only to open clients of the given kind', 
     const [p1, p2, t1] = clients as [WebSocket, WebSocket, WebSocket];
     const gotMessage = Promise.all([once(p1, 'message'), once(p2, 'message')]);
     server.broadcast(message);
+    assert.equal(tradesSendCalls, 0);
     await gotMessage;
-
-    // Give a would-be stray message to the other kind time to arrive.
-    await new Promise((resolve) => setTimeout(resolve, 50));
 
     assert.deepEqual(received.get(p1), [JSON.stringify(message)]);
     assert.deepEqual(received.get(p2), [JSON.stringify(message)]);
