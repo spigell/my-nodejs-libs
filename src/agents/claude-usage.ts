@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { isJsonObject } from './json-guards.js';
+
 export const CLAUDE_USAGE_ENDPOINT =
   'https://api.anthropic.com/api/oauth/usage';
 export const CLAUDE_TOKEN_REFRESH_ENDPOINT =
@@ -405,11 +407,11 @@ async function writeClaudeCredentials(
 }
 
 function normalizeClaudeUsage(value: unknown): ClaudeUsage {
-  if (!value || typeof value !== 'object') {
+  if (!isJsonObject(value)) {
     throw new Error('Claude usage response must be a JSON object');
   }
 
-  const usage = value as Record<string, unknown>;
+  const usage = value;
   return {
     agent: 'claude',
     five_hour: normalizeWindow(usage.five_hour, 'five_hour'),
@@ -431,13 +433,13 @@ function normalizeWindow(
   if (value === null || value === undefined) {
     return null;
   }
-  if (!value || typeof value !== 'object') {
+  if (!isJsonObject(value)) {
     throw new Error(
       `Claude usage field ${fieldName} must be an object or null`,
     );
   }
 
-  const window = value as Record<string, unknown>;
+  const window = value;
   if (
     typeof window.utilization !== 'number' ||
     !Number.isFinite(window.utilization)
@@ -462,11 +464,11 @@ function normalizeExtraUsage(value: unknown): ClaudeExtraUsage | null {
   if (value === null || value === undefined) {
     return null;
   }
-  if (!value || typeof value !== 'object') {
+  if (!isJsonObject(value)) {
     throw new Error('Claude usage field extra_usage must be an object or null');
   }
 
-  const extraUsage = value as Record<string, unknown>;
+  const extraUsage = value;
   if (typeof extraUsage.is_enabled !== 'boolean') {
     throw new Error(
       'Claude usage field extra_usage.is_enabled must be a boolean',
@@ -507,11 +509,11 @@ function normalizeLimits(value: unknown): ClaudeUsageLimit[] {
 
 function normalizeLimit(value: unknown, index: number): ClaudeUsageLimit {
   const fieldName = `limits[${index}]`;
-  if (!value || typeof value !== 'object') {
+  if (!isJsonObject(value)) {
     throw new Error(`Claude usage field ${fieldName} must be an object`);
   }
 
-  const limit = value as Record<string, unknown>;
+  const limit = value;
   if (typeof limit.kind !== 'string' || !limit.kind) {
     throw new Error(`Claude usage field ${fieldName}.kind must be a string`);
   }
@@ -546,24 +548,24 @@ function normalizeLimitScope(
   if (value === null || value === undefined) {
     return null;
   }
-  if (!value || typeof value !== 'object') {
+  if (!isJsonObject(value)) {
     throw new Error(
       `Claude usage field ${parentFieldName}.scope must be an object or null`,
     );
   }
 
-  const scope = value as Record<string, unknown>;
+  const scope = value;
   const model = scope.model;
   if (model === null || model === undefined) {
     return { model: null };
   }
-  if (!model || typeof model !== 'object') {
+  if (!isJsonObject(model)) {
     throw new Error(
       `Claude usage field ${parentFieldName}.scope.model must be an object or null`,
     );
   }
 
-  const modelRecord = model as Record<string, unknown>;
+  const modelRecord = model;
   if (
     (modelRecord.id !== null && typeof modelRecord.id !== 'string') ||
     typeof modelRecord.display_name !== 'string'

@@ -472,3 +472,33 @@ function emptyUsageResponse(): Response {
     extra_usage: null,
   });
 }
+
+void test('getClaudeUsage rejects a top-level JSON array response', async () => {
+  await assert.rejects(
+    getClaudeUsage({
+      accessToken: 'claude-oauth-token',
+      fetch: () => Promise.resolve(Response.json([])),
+    }),
+    { message: 'Claude usage response must be a JSON object' },
+  );
+});
+
+void test('getClaudeUsage rejects a JSON array usage window', async () => {
+  await assert.rejects(
+    getClaudeUsage({
+      accessToken: 'claude-oauth-token',
+      fetch: () =>
+        Promise.resolve(
+          Response.json({
+            five_hour: [],
+            seven_day: null,
+            seven_day_sonnet: null,
+            seven_day_opus: null,
+            limits: [],
+            extra_usage: null,
+          }),
+        ),
+    }),
+    { message: 'Claude usage field five_hour must be an object or null' },
+  );
+});
