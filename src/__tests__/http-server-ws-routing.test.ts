@@ -57,6 +57,41 @@ void test('Server routes /streams upgrades to the registered kind handler', asyn
   }
 });
 
+void test('Server closes a client whose connection handler throws and accepts another', async () => {
+  const server = new Server({
+    logging: new Logging('error'),
+    status: () => Promise.resolve({ ready: true, error: '' }),
+  });
+  let connections = 0;
+  server.addWsHandler('prices', (ws) => {
+    if (++connections === 1) {
+      throw new Error('connection handler failed');
+    }
+    ws.send('hello');
+  });
+  const port = await startOnFreePort(server);
+  const baseUrl = `ws://127.0.0.1:${port}/streams?kind=prices`;
+
+  try {
+    const failed = new WebSocket(baseUrl);
+    const [code] = (await once(failed, 'close', {
+      signal: AbortSignal.timeout(2000),
+    })) as [number];
+    assert.equal(code, 1006);
+
+    const next = new WebSocket(baseUrl);
+    const [data] = (await once(next, 'message', {
+      signal: AbortSignal.timeout(2000),
+    })) as [Buffer];
+    assert.equal(data.toString(), 'hello');
+    next.close();
+    await once(next, 'close');
+    assert.equal(connections, 2);
+  } finally {
+    await server.stop();
+  }
+});
+
 void test('Server rejects upgrades for unknown kinds, missing kinds, and other paths', async () => {
   const { server, connections, baseUrl } = await startServer();
   try {
