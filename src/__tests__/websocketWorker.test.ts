@@ -184,6 +184,60 @@ void test('WebSocketWorker processes the queued latest message after unlock', as
   assert.deepEqual(worker.processedKinds, ['first', 'second']);
 });
 
+class RejectingWebSocketWorker extends TestWebSocketWorker {
+  public failStarted = createDeferred();
+  public laterFinished = createDeferred();
+  private rejectFailure?: (error: Error) => void;
+
+  protected async process(message: WebSocketMessage): Promise<void> {
+    this.processedKinds.push(message.kind);
+    if (message.kind === 'fail') {
+      await new Promise<void>((_resolve, reject) => {
+        this.rejectFailure = reject;
+        this.failStarted.resolve();
+      });
+    } else if (message.kind === 'later') {
+      this.laterFinished.resolve();
+    }
+  }
+
+  public rejectFailingMessage(error: Error): void {
+    this.rejectFailure?.(error);
+  }
+}
+
+void test('WebSocketWorker records a process() rejection and still processes the queued message', async (t) => {
+  const worker = new RejectingWebSocketWorker();
+  const statuses: { ready: boolean; error: string }[] = [];
+  worker.onStatusChange((status) => statuses.push({ ...status }));
+  const errors: { message: string; error: string }[] = [];
+  t.mock.method(
+    worker.getLoggerForTest(),
+    'error',
+    (message: string, details: { error: string }) => {
+      errors.push({ message, error: details.error });
+    },
+  );
+
+  worker.enqueueForTest({ kind: 'fail', data: { id: 1 } });
+  await worker.failStarted.promise;
+  worker.enqueueForTest({ kind: 'later', data: { id: 2 } });
+  assert.deepEqual(worker.processedKinds, ['fail']);
+
+  worker.rejectFailingMessage(new Error('handler exploded'));
+  await worker.laterFinished.promise;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(worker.processedKinds, ['fail', 'later']);
+  assert.deepEqual(errors, [
+    { message: 'got error from process()', error: 'handler exploded' },
+  ]);
+  assert.deepEqual(statuses, [
+    { ready: false, error: 'handler exploded' },
+    { ready: true, error: '' },
+  ]);
+});
+
 void test('stop on an open socket clears heartbeat and never reconnects', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
   const worker = new SocketTestWorker();
