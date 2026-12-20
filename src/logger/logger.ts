@@ -54,10 +54,18 @@ const sanitizeValue = (
   }
 
   if (Array.isArray(value)) {
+    if (seen.has(value)) {
+      return '[Circular]';
+    }
     if (depth >= MAX_SANITIZE_DEPTH) {
       return ['[Truncated]'];
     }
-    return value.map((item) => sanitizeValue(item, depth + 1, seen));
+    seen.add(value);
+    try {
+      return value.map((item) => sanitizeValue(item, depth + 1, seen));
+    } finally {
+      seen.delete(value);
+    }
   }
 
   if (!isRecord(value)) {
