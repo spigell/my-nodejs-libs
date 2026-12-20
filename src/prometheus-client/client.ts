@@ -49,14 +49,6 @@ export type PrometheusSnapshot = {
 
 type MetricKind = 'counter' | 'gauge' | 'histogram';
 
-type StoredDefinition = {
-  kind: MetricKind;
-  help: string;
-  unit: string;
-  labelNames: readonly string[];
-  boundaries: readonly number[];
-};
-
 type MetricEntry = {
   value: number;
   labels: Record<string, string>;
@@ -233,7 +225,7 @@ export class PromClient {
   private readonly defaultLabels: Record<string, string>;
   private readonly defaultSeriesLimit: number;
   private readonly defaultSeriesLimitBehavior: SeriesLimitBehavior;
-  private readonly definitions = new Map<string, StoredDefinition>();
+  private readonly registeredNames = new Set<string>();
   private readonly legacyMetrics = new Map<string, Map<string, MetricEntry>>();
   private readonly legacyGauges = new Set<string>();
   private readonly legacyCounters = new Set<string>();
@@ -317,7 +309,7 @@ export class PromClient {
       this.registrationError('invalid_definition');
       throw error;
     }
-    const context = this.registerDefinition('histogram', options, boundaries);
+    const context = this.registerDefinition('histogram', options);
     const instrument = this.meter.createHistogram(context.instrumentName, {
       description: options.help,
       unit: options.unit ?? '',
@@ -503,7 +495,6 @@ export class PromClient {
   private registerDefinition(
     kind: MetricKind,
     options: MetricInstrumentOptions,
-    boundaries: readonly number[] = [],
   ): InstrumentContext {
     this.assertActive(options.name);
     try {
@@ -537,15 +528,9 @@ export class PromClient {
           `the ${INTERNAL_PREFIX} namespace is reserved`,
         );
       }
-      const definition: StoredDefinition = {
-        kind,
-        help: options.help,
-        unit: options.unit ?? '',
-        labelNames,
-        boundaries,
-      };
-      const existing = this.definitions.get(emittedName);
-      if (existing) throw new ConflictingMetricDefinitionError(emittedName);
+      if (this.registeredNames.has(emittedName)) {
+        throw new ConflictingMetricDefinitionError(emittedName);
+      }
       const seriesLimit = validateSeriesLimit(
         options.seriesLimit ?? this.defaultSeriesLimit,
         emittedName,
@@ -554,7 +539,7 @@ export class PromClient {
         options.seriesLimitBehavior ?? this.defaultSeriesLimitBehavior,
         emittedName,
       );
-      this.definitions.set(emittedName, definition);
+      this.registeredNames.add(emittedName);
       return {
         emittedName,
         instrumentName:
