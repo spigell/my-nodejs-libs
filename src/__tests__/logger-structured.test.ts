@@ -103,22 +103,44 @@ void test('structured logs replace circular metadata references', () => {
   });
 });
 
+void test('structured logs replace circular array references', () => {
+  const { logging, records } = captureLogging();
+  const items: unknown[] = ['first'];
+  items.push(items);
+  items.push({ parent: items });
+
+  logging.info('array cycle', { items });
+
+  const [record] = records();
+  assert.ok(record);
+  assert.deepEqual(record.data, {
+    items: ['first', '[Circular]', { parent: '[Circular]' }],
+  });
+});
+
 void test('structured logs keep shared metadata references in full', () => {
   const { logging, records } = captureLogging();
   const shared = { id: 'job-1' };
+  const sharedArray = [shared];
 
   logging.info('record references', { a: shared, b: shared });
   logging.info('array references', { items: [shared, shared] });
+  logging.info('shared arrays', { a: sharedArray, b: sharedArray });
 
-  const [record, arrayRecord] = records();
+  const [record, arrayRecord, sharedArrayRecord] = records();
   assert.ok(record);
   assert.ok(arrayRecord);
+  assert.ok(sharedArrayRecord);
   assert.deepEqual(record.data, {
     a: { id: 'job-1' },
     b: { id: 'job-1' },
   });
   assert.deepEqual(arrayRecord.data, {
     items: [{ id: 'job-1' }, { id: 'job-1' }],
+  });
+  assert.deepEqual(sharedArrayRecord.data, {
+    a: [{ id: 'job-1' }],
+    b: [{ id: 'job-1' }],
   });
 });
 
@@ -131,6 +153,7 @@ void test('structured logs serialize errors, dates and bigints and truncate deep
     at: new Date('2026-01-02T03:04:05.000Z'),
     big: 10n,
     deep: { l1: { l2: { l3: { l4: { l5: 'hidden' } } } } },
+    deepArray: [[[[[['hidden']]]]]],
   });
 
   const [record] = records();
@@ -148,6 +171,8 @@ void test('structured logs serialize errors, dates and bigints and truncate deep
   assert.equal(data.big, '10');
   assert.equal(JSON.stringify(data.deep).includes('hidden'), false);
   assert.equal(JSON.stringify(data.deep).includes('[Truncated]'), true);
+  assert.equal(JSON.stringify(data.deepArray).includes('hidden'), false);
+  assert.equal(JSON.stringify(data.deepArray).includes('[Truncated]'), true);
 });
 
 void test('structured logs serialize invalid dates instead of throwing', () => {
