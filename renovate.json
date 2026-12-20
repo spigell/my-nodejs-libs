@@ -3,7 +3,7 @@
   "extends": ["github>spigell/my-renovate"],
   "packageRules": [
     {
-      "description": "typescript-eslint supports TypeScript only below 6.1.0 because TypeScript 7 lacks its required compiler API; source: https://typescript-eslint.io/users/dependency-versions; review after: 2026-12-26",
+      "description": "typescript-eslint supports TypeScript only below 6.1.0 because TypeScript 7 lacks its required compiler API; source: https://typescript-eslint.io/users/dependency-versions; review after: 2027-01-20",
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<6.1.0"
     }
