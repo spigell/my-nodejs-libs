@@ -8,6 +8,7 @@ import type {
   RawOutputInspectionArgs,
   TokenUsage,
 } from './protocol.js';
+import { asRecord } from './json-guards.js';
 
 const CLAUDE_AUTH_PATTERNS = [
   'please run /login',
@@ -42,11 +43,11 @@ function extractText(value: unknown): string {
 
   return value
     .map((item) => {
-      if (!item || typeof item !== 'object') {
+      const block = asRecord(item);
+      if (!block) {
         return '';
       }
 
-      const block = item as Record<string, unknown>;
       return block.type === 'text' && typeof block.text === 'string'
         ? block.text
         : '';
@@ -72,11 +73,11 @@ function readTokenCount(usage: Record<string, unknown>, key: string): number {
  * and auxiliary calls, and the gap widens with every extra turn.
  */
 function normalizeFinalCallUsage(value: unknown): TokenUsage | null {
-  if (!value || typeof value !== 'object') {
+  const usage = asRecord(value);
+  if (!usage) {
     return null;
   }
 
-  const usage = value as Record<string, unknown>;
   const uncachedInput = readTokenCount(usage, 'input_tokens');
   const cacheCreation = readTokenCount(usage, 'cache_creation_input_tokens');
   const cached = readTokenCount(usage, 'cache_read_input_tokens');
@@ -106,17 +107,18 @@ function normalizeFinalCallUsage(value: unknown): TokenUsage | null {
  * run's aggregate consumption, keyed by concrete model ID.
  */
 function normalizeModelUsage(value: unknown): ModelUsage[] {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  const modelUsage = asRecord(value);
+  if (!modelUsage) {
     return [];
   }
 
-  return Object.entries(value as Record<string, unknown>).flatMap(
+  return Object.entries(modelUsage).flatMap(
     ([model, entry]) => {
-      if (!model.trim() || !entry || typeof entry !== 'object') {
+      const usage = asRecord(entry);
+      if (!model.trim() || !usage) {
         return [];
       }
 
-      const usage = entry as Record<string, unknown>;
       return [
         {
           model: model.trim(),
@@ -176,22 +178,20 @@ function normalizePermissionDenials(value: unknown): CliPermissionDenial[] {
   }
 
   return value.flatMap((item) => {
-    if (!item || typeof item !== 'object') {
+    const denial = asRecord(item);
+    if (!denial) {
       return [];
     }
 
-    const denial = item as Record<string, unknown>;
     const toolName = denial.tool_name;
     const toolUseId = denial.tool_use_id;
-    const toolInput = denial.tool_input;
+    const toolInput = asRecord(denial.tool_input);
     if (
       typeof toolName !== 'string' ||
       !toolName.trim() ||
       typeof toolUseId !== 'string' ||
       !toolUseId.trim() ||
-      !toolInput ||
-      typeof toolInput !== 'object' ||
-      Array.isArray(toolInput)
+      !toolInput
     ) {
       return [];
     }
@@ -200,7 +200,7 @@ function normalizePermissionDenials(value: unknown): CliPermissionDenial[] {
       {
         toolName: toolName.trim(),
         toolUseId: toolUseId.trim(),
-        toolInput: toolInput as Record<string, unknown>,
+        toolInput,
       },
     ];
   });
@@ -286,18 +286,15 @@ export const claudeAdapter: CliAdapter = {
     return cliArgs;
   },
   consumeEvent(state: EngineState, event: unknown) {
-    if (!event || typeof event !== 'object') {
+    const obj = asRecord(event);
+    if (!obj) {
       return;
     }
 
-    const obj = event as Record<string, unknown>;
     maybeStoreSessionId(state, obj);
 
     if (obj.type === 'assistant') {
-      const message =
-        obj.message && typeof obj.message === 'object'
-          ? (obj.message as Record<string, unknown>)
-          : obj;
+      const message = asRecord(obj.message) ?? obj;
       const text = extractText(message.content);
       if (text) {
         state.lastAssistantText = text;
@@ -310,11 +307,11 @@ export const claudeAdapter: CliAdapter = {
     }
   },
   finalize(state: EngineState): EngineOutcome {
-    if (!state.finalResult || typeof state.finalResult !== 'object') {
+    const result = asRecord(state.finalResult);
+    if (!result) {
       throw new Error('Claude parser error: missing terminal result event');
     }
 
-    const result = state.finalResult as Record<string, unknown>;
     const subtype = result.subtype;
     const status = result.status;
     const isError =
