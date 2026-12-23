@@ -6,6 +6,7 @@ import type {
   RawOutputInspectionArgs,
   TokenUsage,
 } from './protocol.js';
+import { asRecord } from './json-guards.js';
 
 export const DEFAULT_GEMINI_CLI_MODEL = 'gemini-3-flash-preview';
 
@@ -49,8 +50,8 @@ function extractText(value: unknown): string {
         if (typeof item === 'string') {
           return item;
         }
-        if (item && typeof item === 'object') {
-          const obj = item as Record<string, unknown>;
+        const obj = asRecord(item);
+        if (obj) {
           if (typeof obj.text === 'string') {
             return obj.text;
           }
@@ -64,8 +65,8 @@ function extractText(value: unknown): string {
     return parts.join('').trim();
   }
 
-  if (value && typeof value === 'object') {
-    const obj = value as Record<string, unknown>;
+  const obj = asRecord(value);
+  if (obj) {
     if (typeof obj.text === 'string') {
       return obj.text.trim();
     }
@@ -85,8 +86,8 @@ function normalizeError(input: unknown, defaultMessage: string): string {
     return input.trim();
   }
 
-  if (input && typeof input === 'object') {
-    const obj = input as Record<string, unknown>;
+  const obj = asRecord(input);
+  if (obj) {
     if (typeof obj.message === 'string' && obj.message.trim()) {
       return obj.message.trim();
     }
@@ -96,11 +97,11 @@ function normalizeError(input: unknown, defaultMessage: string): string {
 }
 
 function normalizeErrorType(input: unknown): string | undefined {
-  if (!input || typeof input !== 'object') {
+  const obj = asRecord(input);
+  if (!obj) {
     return undefined;
   }
 
-  const obj = input as Record<string, unknown>;
   if (typeof obj.type === 'string' && obj.type.trim()) {
     return obj.type.trim();
   }
@@ -109,11 +110,11 @@ function normalizeErrorType(input: unknown): string | undefined {
 }
 
 function normalizeUsage(usage: unknown): TokenUsage | null {
-  if (!usage || typeof usage !== 'object') {
+  const obj = asRecord(usage);
+  if (!obj) {
     return null;
   }
 
-  const obj = usage as Record<string, unknown>;
   const input =
     obj.input_tokens ?? obj.input ?? obj.prompt_tokens ?? obj.inputTokenCount;
   const output =
@@ -185,23 +186,19 @@ export const geminiAdapter: CliAdapter = {
     return cliArgs;
   },
   consumeEvent(state: EngineState, event: unknown) {
-    if (!event || typeof event !== 'object') {
+    const obj = asRecord(event);
+    if (!obj) {
       return;
     }
 
-    const obj = event as Record<string, unknown>;
     maybeStoreSessionId(state, obj);
 
     if (obj.type === 'message') {
-      const role =
-        obj.role ?? (obj.message as Record<string, unknown> | undefined)?.role;
-      const content =
-        obj.content ??
-        (obj.message as Record<string, unknown> | undefined)?.content;
+      const message = asRecord(obj.message);
+      const role = obj.role ?? message?.role;
+      const content = obj.content ?? message?.content;
       if (role === 'assistant') {
-        const delta =
-          obj.delta === true ||
-          (obj.message as Record<string, unknown> | undefined)?.delta === true;
+        const delta = obj.delta === true || message?.delta === true;
         const text =
           delta && typeof content === 'string' ? content : extractText(content);
         if (text) {
@@ -218,11 +215,11 @@ export const geminiAdapter: CliAdapter = {
     }
   },
   finalize(state: EngineState): EngineOutcome {
-    if (!state.finalResult || typeof state.finalResult !== 'object') {
+    const result = asRecord(state.finalResult);
+    if (!result) {
       throw new Error('Gemini parser error: missing terminal result event');
     }
 
-    const result = state.finalResult as Record<string, unknown>;
     const status = result.status;
     const isError =
       result.is_error === true || status === 'error' || status === 'failed';
