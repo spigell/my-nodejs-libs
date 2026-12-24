@@ -113,13 +113,24 @@ export abstract class PeriodicWorker extends Worker {
 
       this.isLocked = false;
 
-      this.prom
-        .getPromClient()
-        .updateMetric(
-          this.prom.getMetricBykey(APP_PERIODIC_WORKER_CYCLE_DURATION_KEY).name,
-          duration,
-          this.getBasicWorkerMetricLabels(),
-        );
+      try {
+        this.prom
+          .getPromClient()
+          .updateMetric(
+            this.prom.getMetricBykey(APP_PERIODIC_WORKER_CYCLE_DURATION_KEY)
+              .name,
+            duration,
+            this.getBasicWorkerMetricLabels(),
+          );
+      } catch (error) {
+        const err = toError(error);
+        this.logger.error('Failed to update cycle duration metric', {
+          error: err.name,
+          errorMessage: err.message,
+          stack: err.stack,
+          name: this.name,
+        });
+      }
 
       this.logger.debug('Completed cycle', {
         name: this.name,
