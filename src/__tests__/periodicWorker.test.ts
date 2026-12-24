@@ -169,3 +169,33 @@ void test('duration metric failure is logged without rejecting the cycle', async
   assert.equal(worker.runCount, 2);
   worker.stop();
 });
+
+void test('client shutdown leaves periodic cycles handled', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const client = new PromClient();
+  const logging = new Logging('error');
+  t.mock.method(logging, 'clone', () => logging);
+  const errors: string[] = [];
+  t.mock.method(logging, 'error', (message: string) => errors.push(message));
+
+  const worker = new TestPeriodicWorker(
+    1,
+    new MetricRegistry('test', client),
+    logging,
+  );
+  await worker.start();
+  await client.shutdown();
+
+  t.mock.timers.tick(1000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(worker.runCount, 1);
+  assert.deepEqual(errors, [
+    'Failed to update worker status metric',
+    'Failed to update cycle duration metric',
+  ]);
+
+  t.mock.timers.tick(1000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(worker.runCount, 2);
+  worker.stop();
+});
