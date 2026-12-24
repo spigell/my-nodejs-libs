@@ -96,30 +96,55 @@ export abstract class PeriodicWorker extends Worker {
     const startTime = performance.now();
 
     try {
-      await this.run();
-      this.updateStatus({ ready: true, error: '' });
-    } catch (error) {
-      const err = toError(error);
-      this.logger.error(`got error from run()`, {
-        error: err.name,
-        errorMessage: err.message,
-        stack: err.stack,
-        name: this.name,
-      });
-      this.updateStatus({ ready: false, error: err.message });
+      let status = { ready: true, error: '' };
+      try {
+        await this.run();
+      } catch (error) {
+        const err = toError(error);
+        this.logger.error(`got error from run()`, {
+          error: err.name,
+          errorMessage: err.message,
+          stack: err.stack,
+          name: this.name,
+        });
+        status = { ready: false, error: err.message };
+      }
+
+      try {
+        this.updateStatus(status);
+      } catch (error) {
+        const err = toError(error);
+        this.logger.error('Failed to update worker status metric', {
+          error: err.name,
+          errorMessage: err.message,
+          stack: err.stack,
+          name: this.name,
+        });
+      }
     } finally {
       const elapsedTime = performance.now() - startTime;
       const duration = elapsedTime / 1000;
 
       this.isLocked = false;
 
-      this.prom
-        .getPromClient()
-        .updateMetric(
-          this.prom.getMetricBykey(APP_PERIODIC_WORKER_CYCLE_DURATION_KEY).name,
-          duration,
-          this.getBasicWorkerMetricLabels(),
-        );
+      try {
+        this.prom
+          .getPromClient()
+          .updateMetric(
+            this.prom.getMetricBykey(APP_PERIODIC_WORKER_CYCLE_DURATION_KEY)
+              .name,
+            duration,
+            this.getBasicWorkerMetricLabels(),
+          );
+      } catch (error) {
+        const err = toError(error);
+        this.logger.error('Failed to update cycle duration metric', {
+          error: err.name,
+          errorMessage: err.message,
+          stack: err.stack,
+          name: this.name,
+        });
+      }
 
       this.logger.debug('Completed cycle', {
         name: this.name,

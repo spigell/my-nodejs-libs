@@ -20,15 +20,12 @@ class TestPeriodicWorker extends PeriodicWorker {
   public preparation: Promise<void> = Promise.resolve();
   public runResult: () => Promise<void> = () => Promise.resolve();
 
-  constructor(interval: number) {
-    super(
-      'periodic-worker',
-      'app-1',
-      new MetricRegistry('test', new PromClient()),
-      new Logging('error'),
-      {},
-      interval,
-    );
+  constructor(
+    interval: number,
+    prom = new MetricRegistry('test', new PromClient()),
+    logging = new Logging('error'),
+  ) {
+    super('periodic-worker', 'app-1', prom, logging, {}, interval);
   }
 
   protected prepare(): Promise<void> {
@@ -125,5 +122,80 @@ void test('failed run() reports its error message and a later success restores s
     { ready: false, error: 'boom' },
     { ready: true, error: '' },
   ]);
+  worker.stop();
+});
+
+void test('duration metric failure is logged without rejecting the cycle', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const client = new PromClient();
+  const prom = new MetricRegistry('test', client);
+  const logging = new Logging('error');
+  t.mock.method(logging, 'clone', () => logging);
+  const errors: { message: string; meta: Record<string, unknown> }[] = [];
+  t.mock.method(
+    logging,
+    'error',
+    (message: string, meta: Record<string, unknown>) => {
+      errors.push({ message, meta });
+    },
+  );
+  const updateMetric = client.updateMetric.bind(client);
+  t.mock.method(
+    client,
+    'updateMetric',
+    (name: string, value: number, labels: Record<string, string>) => {
+      if (name === 'test_worker_cycle_duration_seconds') {
+        throw new Error('metric unavailable');
+      }
+      updateMetric(name, value, labels);
+    },
+  );
+
+  const worker = new TestPeriodicWorker(1, prom, logging);
+  const statuses: unknown[] = [];
+  worker.onStatusChange((status) => statuses.push(status));
+  await worker.start();
+  t.mock.timers.tick(1000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+
+  assert.equal(worker.runCount, 1);
+  assert.deepEqual(statuses, [{ ready: true, error: '' }]);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0]?.message, 'Failed to update cycle duration metric');
+  assert.equal(errors[0]?.meta.errorMessage, 'metric unavailable');
+
+  t.mock.timers.tick(1000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(worker.runCount, 2);
+  worker.stop();
+});
+
+void test('client shutdown leaves periodic cycles handled', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const client = new PromClient();
+  const logging = new Logging('error');
+  t.mock.method(logging, 'clone', () => logging);
+  const errors: string[] = [];
+  t.mock.method(logging, 'error', (message: string) => errors.push(message));
+
+  const worker = new TestPeriodicWorker(
+    1,
+    new MetricRegistry('test', client),
+    logging,
+  );
+  await worker.start();
+  await client.shutdown();
+
+  t.mock.timers.tick(1000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(worker.runCount, 1);
+  assert.deepEqual(errors, [
+    'Failed to update worker status metric',
+    'Failed to update cycle duration metric',
+  ]);
+
+  t.mock.timers.tick(1000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(worker.runCount, 2);
   worker.stop();
 });
