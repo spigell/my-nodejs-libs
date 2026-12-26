@@ -156,7 +156,8 @@ are dropped and counted in
 `shutdown()` is asynchronous and idempotent. Observations and collections after
 shutdown throw `MetricsShutdownError`. The old `PromClient` methods and the
 `MetricRegistry(subsystem, promClient)` constructor remain available as
-deprecated compatibility APIs for the `0.2.x` release line.
+deprecated compatibility APIs; new code should use `counter()`, `gauge()`,
+`histogram()`, and `info()`.
 
 ## Isolated Claude execution
 
