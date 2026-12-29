@@ -22,7 +22,6 @@ export abstract class Worker {
   protected prom: MetricRegistry; // Prometheus client for registering and updating metrics
   protected logger: Logging; // Logger instance for structured logging
   protected metricLabels: Record<string, Record<string, string>> = {};
-  private status: Status = { ready: true, error: '' };
   protected isLocked: boolean = false;
 
   /**
@@ -81,8 +80,6 @@ export abstract class Worker {
    * @param status - New status to update.
    */
   protected updateStatus(status: Status): void {
-    this.status = status;
-
     this.prom
       .getPromClient()
       .updateMetric(
