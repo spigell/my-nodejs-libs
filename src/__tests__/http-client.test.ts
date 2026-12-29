@@ -83,6 +83,30 @@ void test('JsonAxiosInstance.post sends the body and merged headers', async () =
   assert.deepEqual(response, { id: 1 });
 });
 
+void test('JsonAxiosInstance.post lets request headers override custom headers', async () => {
+  const client = new InspectableJsonAxiosInstance('https://example.test');
+  client.setHeaders({ 'X-Trace-Id': 'default-trace' });
+
+  client.getClientForTest().defaults.adapter = (config) => {
+    assert.equal(config.headers.get('X-Trace-Id'), 'request-trace');
+    return Promise.resolve({
+      config,
+      data: { id: 1 },
+      headers: {},
+      status: 201,
+      statusText: 'Created',
+    });
+  };
+
+  const response = await client.post<{ id: number }>(
+    '/items',
+    { name: 'item' },
+    { headers: { 'X-Trace-Id': 'request-trace' } },
+  );
+
+  assert.deepEqual(response, { id: 1 });
+});
+
 void test('JsonAxiosInstance.post rejects a 500 response', async () => {
   const client = new InspectableJsonAxiosInstance('https://example.test');
 
