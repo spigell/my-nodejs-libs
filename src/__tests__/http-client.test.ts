@@ -14,9 +14,9 @@ void test('JsonAxiosInstance merges custom headers into requests', async () => {
   const client = new InspectableJsonAxiosInstance('https://example.test');
   client.setHeaders({ Authorization: 'Bearer token' });
 
-  let capturedHeaders: unknown;
   client.getClientForTest().defaults.adapter = (config) => {
-    capturedHeaders = config.headers;
+    assert.equal(config.headers.get('Authorization'), 'Bearer token');
+    assert.equal(config.headers.get('X-Trace-Id'), 'trace-1');
     return Promise.resolve({
       config,
       data: { ok: true },
@@ -31,9 +31,28 @@ void test('JsonAxiosInstance merges custom headers into requests', async () => {
   });
 
   assert.deepEqual(response, { ok: true });
-  assert.ok(capturedHeaders);
-  assert.match(JSON.stringify(capturedHeaders), /Authorization/);
-  assert.match(JSON.stringify(capturedHeaders), /X-Trace-Id/);
+});
+
+void test('JsonAxiosInstance.get lets request headers override custom headers', async () => {
+  const client = new InspectableJsonAxiosInstance('https://example.test');
+  client.setHeaders({ 'X-Trace-Id': 'default-trace' });
+
+  client.getClientForTest().defaults.adapter = (config) => {
+    assert.equal(config.headers.get('X-Trace-Id'), 'request-trace');
+    return Promise.resolve({
+      config,
+      data: { ok: true },
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+    });
+  };
+
+  const response = await client.get<{ ok: boolean }>('/ping', {
+    headers: { 'X-Trace-Id': 'request-trace' },
+  });
+
+  assert.deepEqual(response, { ok: true });
 });
 
 void test('JsonAxiosInstance.post sends the body and merged headers', async () => {
