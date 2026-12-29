@@ -125,6 +125,41 @@ void test('failed run() reports its error message and a later success restores s
   worker.stop();
 });
 
+void test('worker_status gauge is 0 after a failed cycle and 1 after a successful one', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const client = new PromClient();
+  const prom = new MetricRegistry('test', client);
+  const statusUpdates: { value: number; labels: Record<string, string> }[] = [];
+  const updateMetric = client.updateMetric.bind(client);
+  t.mock.method(
+    client,
+    'updateMetric',
+    (name: string, value: number, labels: Record<string, string>) => {
+      if (name === 'test_worker_status') {
+        statusUpdates.push({ value, labels });
+      }
+      updateMetric(name, value, labels);
+    },
+  );
+
+  const worker = new TestPeriodicWorker(1, prom);
+  worker.runResult = () => Promise.reject(new Error('boom'));
+  await worker.start();
+  t.mock.timers.tick(1000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  const labels = { worker: 'periodic-worker', app_id: 'app-1' };
+  assert.deepEqual(statusUpdates, [{ value: 0, labels }]);
+
+  worker.runResult = () => Promise.resolve();
+  t.mock.timers.tick(1000);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.deepEqual(statusUpdates, [
+    { value: 0, labels },
+    { value: 1, labels },
+  ]);
+  worker.stop();
+});
+
 void test('duration metric failure is logged without rejecting the cycle', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] });
   const client = new PromClient();
