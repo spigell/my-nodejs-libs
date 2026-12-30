@@ -29,7 +29,11 @@ const redactRequestUrl = (url: string): string => {
 
 export function createMiddleware(logger: winston.Logger) {
   return (req: Request, res: Response, next: NextFunction) => {
-    const requestId = (req.headers[X_REQUEST_ID_HEADER] as string) || uuid.v4();
+    const headerRequestId = req.headers[X_REQUEST_ID_HEADER];
+    const requestId =
+      typeof headerRequestId === 'string' && headerRequestId.length > 0
+        ? headerRequestId
+        : uuid.v4();
     req.headers[X_REQUEST_ID_HEADER] = requestId;
 
     const { method } = req;

@@ -8,7 +8,7 @@ import { createMiddleware } from '../logger/middleware.js';
 
 const captureRequestLogs = (
   requestUrl: string,
-  headers: Record<string, string> = {},
+  headers: Record<string, string | string[]> = {},
   statusCode = 200,
 ) => {
   const records: { message: string; meta: Record<string, unknown> }[] = [];
@@ -90,17 +90,23 @@ void test('request logs keep a client request ID', () => {
   }
 });
 
-void test('request logs use the generated UUID in both records', () => {
-  const { records, req } = captureRequestLogs('/plain');
-  const requestId = req.headers['x-request-id'];
+void test('request logs use a generated UUID for absent, empty, or array IDs', () => {
+  for (const headers of [
+    {},
+    { 'x-request-id': '' },
+    { 'x-request-id': ['client-id-1', 'client-id-2'] },
+  ]) {
+    const { records, req } = captureRequestLogs('/plain', headers);
+    const requestId = req.headers['x-request-id'];
 
-  assert.ok(typeof requestId === 'string');
-  assert.match(
-    requestId,
-    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
-  );
-  for (const { meta } of records) {
-    assert.equal(meta.requestId, requestId);
+    assert.ok(typeof requestId === 'string');
+    assert.match(
+      requestId,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    );
+    for (const { meta } of records) {
+      assert.equal(meta.requestId, requestId);
+    }
   }
 });
 
