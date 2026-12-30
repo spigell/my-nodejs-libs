@@ -78,7 +78,35 @@ type LoadedClaudeCredentials = {
   resolvedPath: string;
 };
 
+/**
+ * Why a Claude refresh failed. Permanent failures mean the stored refresh token
+ * can never be used again and the account must be logged in through the Claude
+ * CLI; transient failures are safe to retry on the next poll.
+ */
+export class ClaudeTokenRefreshError extends Error {
+  public readonly permanent: boolean;
+  public readonly code: string | undefined;
+  public readonly status: number | undefined;
+
+  constructor(
+    message: string,
+    options: { permanent: boolean; code?: string; status?: number },
+  ) {
+    super(message);
+    this.name = 'ClaudeTokenRefreshError';
+    this.permanent = options.permanent;
+    this.code = options.code;
+    this.status = options.status;
+  }
+}
+
 const DEFAULT_REFRESH_BEFORE_EXPIRY_MS = 5 * 60 * 1000;
+// Same set as the Codex refresh: these leave the account unusable until re-login.
+const PERMANENT_REFRESH_ERROR_CODES = new Set([
+  'refresh_token_expired',
+  'refresh_token_reused',
+  'refresh_token_invalidated',
+]);
 const inFlightCredentialRefreshes = new Map<
   string,
   Promise<LoadedClaudeCredentials>
@@ -324,10 +352,13 @@ async function performClaudeCredentialRefresh(args: {
     },
   );
   if (!response.ok) {
-    const detail = await readResponseError(response);
-    throw new Error(
-      `Claude OAuth token refresh failed with HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
-    );
+    const rejection = await buildRefreshRejection(response);
+    // Another process sharing this login may have rotated the token meanwhile.
+    const onDisk = await readClaudeCredentials(latest.resolvedPath);
+    if (onDisk.oauth.accessToken !== latest.oauth.accessToken) {
+      return onDisk;
+    }
+    throw rejection;
   }
 
   const refreshed = normalizeRefreshResponse(await response.json());
@@ -344,6 +375,28 @@ async function performClaudeCredentialRefresh(args: {
   await writeClaudeCredentials(latest.resolvedPath, refreshedDocument);
 
   return readClaudeCredentials(latest.resolvedPath);
+}
+
+/**
+ * A rotated refresh token is spent on every attempt, so a rejection that names
+ * the token itself must not be retried.
+ */
+async function buildRefreshRejection(
+  response: Response,
+): Promise<ClaudeTokenRefreshError> {
+  const detail = await readResponseError(response);
+  const normalized = detail.trim().toLowerCase();
+  const code = /^[a-z_]+$/.test(normalized) ? normalized : undefined;
+  const permanent =
+    response.status === 401 ||
+    (code !== undefined && PERMANENT_REFRESH_ERROR_CODES.has(code)) ||
+    (response.status === 400 && code === 'invalid_grant');
+  const suffix = permanent ? '. Log in again with the Claude CLI.' : '';
+
+  return new ClaudeTokenRefreshError(
+    `Claude OAuth token refresh failed with HTTP ${response.status}${detail ? `: ${detail}` : ''}${suffix}`,
+    { permanent, status: response.status, ...(code ? { code } : {}) },
+  );
 }
 
 function normalizeRefreshResponse(value: unknown): {

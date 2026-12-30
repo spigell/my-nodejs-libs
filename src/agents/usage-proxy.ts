@@ -9,7 +9,11 @@ import {
   resolveAgyFamilies,
   type AgyUsage,
 } from './agy-usage.js';
-import { getClaudeUsage, type ClaudeUsage } from './claude-usage.js';
+import {
+  ClaudeTokenRefreshError,
+  getClaudeUsage,
+  type ClaudeUsage,
+} from './claude-usage.js';
 import {
   CodexTokenRefreshError,
   getCodexUsage,
@@ -213,6 +217,13 @@ export class UsagePoller {
     this.running = true;
     try {
       await this.loader.refresh();
+      if (this.state.consecutiveFailures > 0) {
+        this.logging.info('background usage poll recovered', {
+          agent: this.agent,
+          consecutive_failures: this.state.consecutiveFailures,
+          reauth_required: this.state.reauthRequired,
+        });
+      }
       this.state = {
         ...this.state,
         lastSuccessAt: this.now(),
@@ -519,7 +530,11 @@ function createUsageRecorder(
 }
 
 function isReauthRequired(error: unknown): boolean {
-  return error instanceof CodexTokenRefreshError && error.permanent;
+  return (
+    (error instanceof CodexTokenRefreshError ||
+      error instanceof ClaudeTokenRefreshError) &&
+    error.permanent
+  );
 }
 
 function describePollError(state: UsagePollState | undefined): string {

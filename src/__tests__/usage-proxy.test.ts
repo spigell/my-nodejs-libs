@@ -16,6 +16,7 @@ import {
   type AgentUsagePayload,
   type UsagePollState,
 } from '../agents/usage-proxy.js';
+import { ClaudeTokenRefreshError } from '../agents/claude-usage.js';
 import { CodexTokenRefreshError } from '../agents/codex-usage.js';
 import { Logging } from '../logger/logger.js';
 
@@ -234,6 +235,120 @@ void test('usage handler leaves a transient Codex refresh failure retryable', as
     (response.body as Record<string, unknown>).reauth_required,
     undefined,
   );
+});
+
+const claudeRefreshRefused = (status: number, code: string) => () =>
+  Promise.reject(
+    new ClaudeTokenRefreshError(`refresh refused: ${code}`, {
+      permanent: status === 400 && code === 'invalid_grant',
+      status,
+      code,
+    }),
+  );
+
+void test('usage handler flags a Claude invalid_grant refresh as reauth_required', async () => {
+  const handler = createUsageHandler(
+    'claude',
+    new CachedUsageLoader(claudeRefreshRefused(400, 'invalid_grant'), 1_000),
+    silentLogging(),
+  );
+
+  assert.deepEqual(await invoke(handler), {
+    statusCode: 502,
+    body: {
+      agent: 'claude',
+      error: 'refresh refused: invalid_grant',
+      reauth_required: true,
+    },
+  });
+});
+
+void test('usage handler leaves a Claude 503 refresh failure retryable', async () => {
+  const handler = createUsageHandler(
+    'claude',
+    new CachedUsageLoader(claudeRefreshRefused(503, 'overloaded'), 1_000),
+    silentLogging(),
+  );
+
+  const response = await invoke(handler);
+  assert.equal(response.statusCode, 502);
+  assert.equal(
+    (response.body as Record<string, unknown>).reauth_required,
+    undefined,
+  );
+});
+
+for (const [status, code, expected] of [
+  [400, 'invalid_grant', 1],
+  [503, 'overloaded', 0],
+] as const) {
+  void test(`createAgentUsageProxy sets the Claude reauth gauge to ${expected} for HTTP ${status}`, async () => {
+    const proxy = createAgentUsageProxy({
+      agent: 'claude',
+      logging: silentLogging(),
+      loader: claudeRefreshRefused(status, code),
+    });
+    await proxy.poller?.tick();
+    proxy.start(0);
+    try {
+      const address = (
+        proxy.server as unknown as {
+          httpServer: import('node:http').Server;
+        }
+      ).httpServer.address();
+      assert.ok(address && typeof address === 'object');
+      const metrics = await (
+        await fetch(`http://127.0.0.1:${address.port}/metrics`)
+      ).text();
+
+      assert.match(
+        metrics,
+        new RegExp(
+          `agent_usage_proxy_reauth_required\\{agent="claude"\\} ${expected}`,
+        ),
+      );
+    } finally {
+      await proxy.stop();
+    }
+  });
+}
+
+void test('UsagePoller logs recovery once after failed polls', async () => {
+  let fail = true;
+  const logging = silentLogging();
+  const infos: Array<{ message: string; meta: unknown }> = [];
+  logging.info = (message, meta) => {
+    infos.push({ message, meta });
+  };
+  const poller = new UsagePoller(
+    'claude',
+    new CachedUsageLoader(
+      () =>
+        fail
+          ? claudeRefreshRefused(400, 'invalid_grant')()
+          : Promise.resolve(claudeUsage(false)),
+      60_000,
+    ),
+    60_000,
+    logging,
+  );
+
+  await poller.tick();
+  await poller.tick();
+  fail = false;
+  await poller.tick();
+  await poller.tick();
+
+  assert.deepEqual(infos, [
+    {
+      message: 'background usage poll recovered',
+      meta: {
+        agent: 'claude',
+        consecutive_failures: 2,
+        reauth_required: true,
+      },
+    },
+  ]);
 });
 
 void test('CachedUsageLoader.refresh goes upstream even when the cache is fresh', async () => {
