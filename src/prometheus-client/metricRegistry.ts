@@ -144,7 +144,7 @@ export class MetricRegistry {
           'type must be gauge or counter',
         );
     }
-    this.metrics[key] = metric;
+    this.metrics[key] = { ...metric };
   }
 
   counter(options: MetricInstrumentOptions): CounterMetric {

@@ -444,6 +444,27 @@ void test('MetricRegistry leaves legacy keys unchanged when registration fails',
   await prom.shutdown();
 });
 
+void test('MetricRegistry snapshots registered legacy definitions', async () => {
+  const prom = new PromClient();
+  const metrics = new MetricRegistry('legacy', prom);
+  const definition = { name: 'jobs', type: 'counter', help: 'Jobs' };
+
+  metrics.registerMetric('jobs', definition, {});
+  definition.name = 'renamed';
+  definition.type = 'gauge';
+  definition.help = 'Changed';
+
+  assert.deepEqual(metrics.getMetricByKey('jobs'), {
+    name: 'legacy_jobs',
+    type: 'counter',
+    help: 'Jobs',
+  });
+  const body = (await prom.collect()).body;
+  assert.match(body, /# HELP legacy_jobs_total Jobs/);
+  assert.match(body, /# TYPE legacy_jobs_total counter/);
+  await prom.shutdown();
+});
+
 void test('MetricRegistry only looks up registered legacy keys', async () => {
   const prom = new PromClient();
   const metrics = new MetricRegistry('legacy', prom);
