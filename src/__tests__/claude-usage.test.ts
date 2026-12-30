@@ -7,6 +7,7 @@ import { evaluateAgentUsage } from '../agents/agent-usage-evaluator.js';
 
 import {
   CLAUDE_USAGE_ENDPOINT,
+  ClaudeTokenRefreshError,
   getClaudeUsage,
 } from '../agents/claude-usage.js';
 
@@ -452,6 +453,91 @@ void test('getClaudeUsage keeps the HTTP status when the error body cannot be re
       return true;
     },
   );
+});
+
+async function withExpiredCredentials(
+  run: (credentialsPath: string) => Promise<void>,
+): Promise<void> {
+  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'claude-usage-'));
+  const credentialsPath = path.join(tempRoot, '.credentials.json');
+  await writeFakeCredentials(credentialsPath, 'fake-expired-access', 1);
+  try {
+    await run(credentialsPath);
+  } finally {
+    await fs.rm(tempRoot, { recursive: true, force: true });
+  }
+}
+
+async function writeFakeCredentials(
+  credentialsPath: string,
+  accessToken: string,
+  expiresAt: number,
+): Promise<void> {
+  await fs.writeFile(
+    credentialsPath,
+    JSON.stringify({
+      claudeAiOauth: {
+        accessToken,
+        refreshToken: 'fake-refresh',
+        expiresAt,
+      },
+    }),
+    'utf8',
+  );
+}
+
+for (const [status, body, permanent] of [
+  [400, { error: 'invalid_grant' }, true],
+  [401, { error: 'unauthorized' }, true],
+  [400, { error: 'refresh_token_reused' }, true],
+  [503, { error: 'overloaded' }, false],
+] as const) {
+  void test(`getClaudeUsage marks a refresh refused with HTTP ${status} ${body.error} as permanent=${permanent}`, async () => {
+    await withExpiredCredentials(async (credentialsPath) => {
+      await assert.rejects(
+        getClaudeUsage({
+          credentialsPath,
+          fetch: () => Promise.resolve(Response.json(body, { status })),
+        }),
+        (error: unknown) => {
+          assert.ok(error instanceof ClaudeTokenRefreshError);
+          assert.equal(error.permanent, permanent);
+          assert.equal(error.status, status);
+          assert.equal(
+            /Log in again with the Claude CLI\.$/.test(error.message),
+            permanent,
+          );
+          assert.doesNotMatch(error.message, /fake-/);
+          return true;
+        },
+      );
+    });
+  });
+}
+
+void test('getClaudeUsage adopts a token another process wrote during a refused refresh', async () => {
+  await withExpiredCredentials(async (credentialsPath) => {
+    const usage = await getClaudeUsage({
+      credentialsPath,
+      fetch: async (input, init) => {
+        if (requestUrl(input) === 'https://platform.claude.com/v1/oauth/token') {
+          await writeFakeCredentials(
+            credentialsPath,
+            'fake-rotated-access',
+            Date.now() + 60 * 60 * 1000,
+          );
+          return Response.json({ error: 'invalid_grant' }, { status: 400 });
+        }
+        assert.equal(
+          (init?.headers as Record<string, string>).authorization,
+          'Bearer fake-rotated-access',
+        );
+        return emptyUsageResponse();
+      },
+    });
+
+    assert.equal(usage.agent, 'claude');
+  });
 });
 
 function requestUrl(input: Parameters<typeof globalThis.fetch>[0]): string {
