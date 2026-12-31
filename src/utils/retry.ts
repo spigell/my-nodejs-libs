@@ -32,32 +32,20 @@ export async function simple<T>(
     throw new Error('The retry delay must be a non-negative finite number.');
   }
 
-  let attempts = 0;
-  let lastError: Error | null = null;
-
-  while (attempts < retries) {
+  for (let attempts = 1; ; attempts++) {
     try {
-      attempts++;
       const result = await fn(); // Try the provided function
       return { result, tries: attempts }; // Return the result on success
     } catch (error) {
-      lastError = toError(error);
       if (attempts >= retries) {
         throw new RetryError(
           `Maximum retries reached (${retries}).`,
           attempts,
-          lastError,
+          toError(error),
         );
       }
       // Exponential backoff with delay, capped to Node's maximum timer delay
       await sleep(Math.min(delay * 2 ** (attempts - 1), MAX_TIMER_DELAY_MS));
     }
   }
-
-  // Fallback, should not reach here
-  throw new RetryError(
-    'Unexpected exit from retry logic.',
-    attempts,
-    lastError!,
-  );
 }
