@@ -279,9 +279,9 @@ export abstract class WebSocketWorker extends Worker {
       this.queue = null;
       const startTime = performance.now();
 
+      let status = { ready: true, error: '' };
       try {
         await this.process(message);
-        this.updateStatus({ ready: true, error: '' });
       } catch (error) {
         const err = toError(error);
         this.logger.error('got error from process()', {
@@ -289,7 +289,19 @@ export abstract class WebSocketWorker extends Worker {
           stack: err.stack,
           name: this.name,
         });
-        this.updateStatus({ ready: false, error: err.message });
+        status = { ready: false, error: err.message };
+      }
+
+      try {
+        this.updateStatus(status);
+      } catch (error) {
+        const err = toError(error);
+        this.logger.error('Failed to update worker status', {
+          error: err.name,
+          errorMessage: err.message,
+          stack: err.stack,
+          name: this.name,
+        });
       } finally {
         const elapsedTime = performance.now() - startTime;
         this.isLocked = false;
