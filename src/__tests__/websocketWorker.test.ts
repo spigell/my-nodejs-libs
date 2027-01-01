@@ -184,6 +184,44 @@ void test('WebSocketWorker processes the queued latest message after unlock', as
   assert.deepEqual(worker.processedKinds, ['first', 'second']);
 });
 
+void test('WebSocketWorker continues after a successful process has a status failure', async (t) => {
+  const worker = new TestWebSocketWorker();
+  const statuses: { ready: boolean; error: string }[] = [];
+  const errors: { message: string; errorMessage: string }[] = [];
+  worker.onStatusChange((status) => {
+    statuses.push({ ...status });
+    if (statuses.length === 1) {
+      throw new Error('status callback failed');
+    }
+  });
+  t.mock.method(
+    worker.getLoggerForTest(),
+    'error',
+    (message: string, details: { errorMessage: string }) => {
+      errors.push({ message, errorMessage: details.errorMessage });
+    },
+  );
+
+  worker.enqueueForTest({ kind: 'first', data: { id: 1 } });
+  await worker.firstStarted.promise;
+  worker.enqueueForTest({ kind: 'second', data: { id: 2 } });
+  worker.releaseFirstMessage();
+  await worker.secondFinished.promise;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(worker.processedKinds, ['first', 'second']);
+  assert.deepEqual(statuses, [
+    { ready: true, error: '' },
+    { ready: true, error: '' },
+  ]);
+  assert.deepEqual(errors, [
+    {
+      message: 'Failed to update worker status',
+      errorMessage: 'status callback failed',
+    },
+  ]);
+});
+
 class RejectingWebSocketWorker extends TestWebSocketWorker {
   public failStarted = createDeferred();
   public laterFinished = createDeferred();
@@ -235,6 +273,45 @@ void test('WebSocketWorker records a process() rejection and still processes the
   assert.deepEqual(statuses, [
     { ready: false, error: 'handler exploded' },
     { ready: true, error: '' },
+  ]);
+});
+
+void test('WebSocketWorker continues after a rejected process has a status failure', async (t) => {
+  const worker = new RejectingWebSocketWorker();
+  const statuses: { ready: boolean; error: string }[] = [];
+  const errors: { message: string; errorMessage: string | undefined }[] = [];
+  worker.onStatusChange((status) => {
+    statuses.push({ ...status });
+    if (statuses.length === 1) {
+      throw new Error('status callback failed');
+    }
+  });
+  t.mock.method(
+    worker.getLoggerForTest(),
+    'error',
+    (message: string, details: { errorMessage?: string }) => {
+      errors.push({ message, errorMessage: details.errorMessage });
+    },
+  );
+
+  worker.enqueueForTest({ kind: 'fail', data: { id: 1 } });
+  await worker.failStarted.promise;
+  worker.enqueueForTest({ kind: 'later', data: { id: 2 } });
+  worker.rejectFailingMessage(new Error('handler exploded'));
+  await worker.laterFinished.promise;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(worker.processedKinds, ['fail', 'later']);
+  assert.deepEqual(statuses, [
+    { ready: false, error: 'handler exploded' },
+    { ready: true, error: '' },
+  ]);
+  assert.deepEqual(errors, [
+    { message: 'got error from process()', errorMessage: undefined },
+    {
+      message: 'Failed to update worker status',
+      errorMessage: 'status callback failed',
+    },
   ]);
 });
 
