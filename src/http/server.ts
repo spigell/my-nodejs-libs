@@ -159,8 +159,11 @@ export class Server {
 
       try {
         ConnectionHandler(ws, req);
-      } catch {
-        this.logger.error('websocket connection handler failed');
+      } catch (error) {
+        this.logger.error('websocket connection handler failed', {
+          app: appId,
+          error: error instanceof Error ? error.message : String(error),
+        });
         ws.terminate();
       }
     });

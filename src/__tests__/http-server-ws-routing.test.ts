@@ -92,6 +92,42 @@ void test('Server closes a client whose connection handler throws and accepts an
   }
 });
 
+void test('Server logs the error and client app when a connection handler throws', async () => {
+  const logging = new Logging('error');
+  const logger = logging.getLogger();
+  const logged: Array<{ message: unknown; meta: unknown }> = [];
+  const originalError = logger.error.bind(logger);
+  logger.error = ((message: unknown, meta: unknown) => {
+    logged.push({ message, meta });
+    return logger;
+  }) as typeof logger.error;
+  const server = new Server({
+    logging,
+    status: () => Promise.resolve({ ready: true, error: '' }),
+  });
+  server.addWsHandler('prices', () => {
+    throw new Error('connection handler failed');
+  });
+  const port = await startOnFreePort(server);
+
+  try {
+    const failed = new WebSocket(
+      `ws://127.0.0.1:${port}/streams?kind=prices`,
+      { headers: { [X_APP_ID_HEADER]: 'app-failing' } },
+    );
+    await once(failed, 'close', { signal: AbortSignal.timeout(2000) });
+    assert.deepEqual(logged, [
+      {
+        message: 'websocket connection handler failed',
+        meta: { app: 'app-failing', error: 'connection handler failed' },
+      },
+    ]);
+  } finally {
+    logger.error = originalError;
+    await server.stop();
+  }
+});
+
 void test('Server rejects upgrades for unknown kinds, missing kinds, and other paths', async () => {
   const { server, connections, baseUrl } = await startServer();
   try {
