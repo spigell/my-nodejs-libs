@@ -332,6 +332,14 @@ export class PromClient {
           },
           end(body?: string) {
             const output = body ?? '';
+            if (this.statusCode >= 400) {
+              reject(
+                new Error(
+                  `Prometheus exporter returned HTTP ${this.statusCode}: ${output}`,
+                ),
+              );
+              return;
+            }
             if (output.startsWith('# failed to export metrics:')) {
               reject(new Error(output));
               return;
